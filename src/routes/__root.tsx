@@ -24,9 +24,9 @@ export const Route = createRootRoute({
       { rel: "manifest", href: "/manifest.json" },
       {
         rel: "icon",
-        href: "/dumq.svg",
-        type: "image/svg+xml",
-        sizes: "any",
+        href: "/favicon.ico?v=2",
+        type: "image/x-icon",
+        sizes: "16x16",
       },
     ],
   }),

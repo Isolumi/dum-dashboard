@@ -8,7 +8,7 @@
 4. The sidebar remembers its collapsed state after a reload. Typing in a form no longer toggles it with Ctrl B or ⌘ B.
 5. Selecting a destination closes the mobile drawer. A visible close control also dismisses it without navigating.
 6. Keyboard users can skip navigation and reach the content. Pages use one main landmark and visible focus outlines.
-7. The browser icon and installation manifest now identify DumQ and no longer refer to missing starter icons.
+7. The installation manifest uses the original DumQ favicon shared by the browser tab and sidebar.
 
 ## Read the dashboard
 
