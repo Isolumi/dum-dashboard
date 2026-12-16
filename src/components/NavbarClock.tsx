@@ -41,8 +41,10 @@ export function NavbarClock() {
       dateTime={now?.toISOString()}
       className="inline-flex items-center gap-2 whitespace-nowrap text-[11px] text-muted-foreground sm:text-xs"
     >
-      <span className="tracking-wide">{date}</span>
-      <span aria-hidden="true">·</span>
+      <span className="hidden tracking-wide lg:inline">{date}</span>
+      <span aria-hidden="true" className="hidden lg:inline">
+        ·
+      </span>
       <span className="font-medium tabular-nums text-foreground">{time}</span>
     </time>
   );

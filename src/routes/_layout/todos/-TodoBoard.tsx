@@ -248,7 +248,10 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
     <section
       aria-label="Todo board"
       tabIndex={-1}
-      className={cn("flex flex-col gap-2", compact && "max-h-[32rem] overflow-y-auto")}
+      className={cn(
+        "@container/board flex flex-col gap-2",
+        compact && "max-h-[32rem] overflow-y-auto",
+      )}
     >
       <span role="status" className="sr-only">
         {controller.todos.some((todo) => todo.status === "complete")
@@ -259,7 +262,7 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
         <TodoBoardSkeleton compact={compact} />
       ) : (
         <>
-          {controller.loadError && (
+          {controller.status === "error" && controller.loadError && (
             <Alert variant="destructive">
               <AlertCircle />
               <AlertTitle>Error</AlertTitle>
@@ -297,7 +300,9 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
                   animateRemoval={!activeId}
                 />
               ))}
-              <AddTodoRow compact={compact} onCreate={controller.create} />
+              <div className={cn("border-t pt-1", compact && "sticky bottom-0 z-10 bg-card")}>
+                <AddTodoRow compact={compact} onCreate={controller.create} />
+              </div>
             </div>
             <DragOverlay>
               {activeTodo && <TodoDragPreview todo={activeTodo} compact={compact} />}

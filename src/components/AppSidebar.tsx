@@ -1,5 +1,5 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
-import { LayoutGrid } from "lucide-react";
+import { LayoutGrid, type LucideIcon } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -9,75 +9,78 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "#/components/ui/sidebar";
 import { tools } from "#/tools/registry";
-import type { ToolEntry } from "#/tools/registry";
 
 function NavItem({
-  tool,
-  isActive,
+  label,
+  route,
+  icon: Icon,
+  grouped = false,
 }: {
-  tool: { label: string; route: string; icon: React.ComponentType };
-  isActive: boolean;
+  label: string;
+  route: string;
+  icon: LucideIcon;
+  grouped?: boolean;
 }) {
-  const Icon = tool.icon;
+  const match = useMatchRoute();
+  const { isMobile, setOpenMobile } = useSidebar();
+  const active = Boolean(match({ to: route, fuzzy: grouped }));
   return (
-    <SidebarMenuButton
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      render={<Link to={tool.route as any} />}
-      isActive={isActive}
-      tooltip={tool.label}
-    >
-      <Icon />
-      <span>{tool.label}</span>
-    </SidebarMenuButton>
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        render={<Link to={route} activeOptions={{ exact: !grouped }} />}
+        onClick={() => {
+          if (isMobile) setOpenMobile(false);
+        }}
+        className="h-11 gap-3 px-3 text-sidebar-foreground md:h-9"
+        isActive={active}
+        tooltip={label}
+      >
+        <Icon aria-hidden />
+        <span>{label}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
   );
 }
 
 export function AppSidebar() {
-  const matchRoute = useMatchRoute();
-
-  // Overview is a hardcoded entry — not in the tools registry (Research Open Question 2)
-  const isOverviewActive = Boolean(matchRoute({ to: "/" }));
-
+  const workspace = tools.filter((tool) => !tool.overviewOnly);
+  const home = new Set(["cameras", "homelab"]);
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader>
-        <div className="flex items-center gap-2 px-4 py-3">
-          <img src="/favicon.ico" alt="Dumq" className="size-6" />
-          <span className="text-sm font-semibold text-neutral-100 group-data-[collapsible=icon]:hidden">
+      <SidebarHeader className="h-14 justify-center border-b border-sidebar-border px-4 group-data-[collapsible=icon]:px-0">
+        <div className="flex items-center gap-2.5 group-data-[collapsible=icon]:justify-center">
+          <img src="/dumq.svg" alt="" className="size-7" />
+          <span className="font-semibold tracking-tight text-foreground group-data-[collapsible=icon]:hidden">
             DumQ
           </span>
         </div>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
+        <SidebarGroup className="p-3">
           <nav aria-label="Primary">
             <SidebarMenu>
-              {/* Overview — hardcoded, always first */}
-              <SidebarMenuItem>
-                <NavItem
-                  tool={{ label: "Overview", route: "/", icon: LayoutGrid }}
-                  isActive={isOverviewActive}
-                />
-              </SidebarMenuItem>
-
-              {/* Tool entries — driven by registry (FOUN-03) */}
-              {tools
-                .filter((tool) => !tool.overviewOnly)
-                .map((tool: ToolEntry) => {
-                  // Grouped tools stay active while one of their child routes is open.
-                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                  const isActive = Boolean(
-                    matchRoute({ to: tool.route as any, fuzzy: Boolean(tool.children?.length) }),
-                  );
-                  return (
-                    <SidebarMenuItem key={tool.id}>
-                      <NavItem tool={tool} isActive={isActive} />
-                    </SidebarMenuItem>
-                  );
-                })}
+              <NavItem label="Overview" route="/" icon={LayoutGrid} />
             </SidebarMenu>
+            {["Workspace", "Home"].map((label, index) => (
+              <div
+                key={label}
+                className="mt-6 group-data-[collapsible=icon]:mt-3 group-data-[collapsible=icon]:border-t group-data-[collapsible=icon]:pt-3"
+              >
+                <p className="mb-2 px-3 text-xs font-medium text-muted-foreground group-data-[collapsible=icon]:hidden">
+                  {label}
+                </p>
+                <SidebarMenu>
+                  {workspace
+                    .filter((t) => home.has(t.id) === Boolean(index))
+                    .map((tool) => (
+                      <NavItem key={tool.id} {...tool} grouped={!!tool.children?.length} />
+                    ))}
+                </SidebarMenu>
+              </div>
+            ))}
           </nav>
         </SidebarGroup>
       </SidebarContent>

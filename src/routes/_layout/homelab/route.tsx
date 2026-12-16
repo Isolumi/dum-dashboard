@@ -9,7 +9,7 @@ export const Route = createFileRoute("/_layout/homelab")({
 
 function HomelabLayout() {
   return (
-    <div className="min-w-0">
+    <main className="min-w-0">
       <header className="border-b border-border bg-card/30">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 pb-2 pt-4 sm:px-6 sm:pt-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -33,6 +33,6 @@ function HomelabLayout() {
         </div>
       </header>
       <Outlet />
-    </div>
+    </main>
   );
 }

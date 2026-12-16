@@ -130,3 +130,37 @@ describe("JobsPage", () => {
     expect(screen.getByRole("main").className).toContain("max-w-3xl");
   });
 });
+
+it("filters by title and company, sorts without changing the list, and guards bulk deletion", async () => {
+  apiMocks.getJobs.mockResolvedValueOnce([
+    {
+      id: "a",
+      title: "Engineer",
+      company: "Zinc",
+      url: "https://example.org/a",
+      saved_at: "2026-09-18T00:00:00Z",
+    },
+    {
+      id: "b",
+      title: "Designer",
+      company: "Aura",
+      url: "https://example.org/b",
+      saved_at: "2026-09-17T00:00:00Z",
+    },
+  ]);
+  render(<JobsPage />);
+  const search = await screen.findByRole("searchbox");
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "company" } });
+  expect(screen.getAllByRole("listitem")[0].textContent).toContain("Aura");
+  fireEvent.change(search, { target: { value: "zinc eng" } });
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  expect(screen.getByText("Engineer")).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Delete all" }) as HTMLButtonElement).disabled).toBe(
+    true,
+  );
+  fireEvent.keyDown(search, { key: "Escape" });
+  expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  expect((screen.getByRole("button", { name: "Delete all" }) as HTMLButtonElement).disabled).toBe(
+    false,
+  );
+});

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertCircle, Clock3, RefreshCw, Server } from "lucide-react";
+import { AlertCircle, Clock3, Server } from "lucide-react";
 
 import type {
   ClusterSnapshot,
@@ -65,7 +65,7 @@ const fetchClusterSnapshot: ClusterSnapshotFetcher = (window, signal) =>
 
 export const Route = createFileRoute("/_layout/homelab/cluster")({
   validateSearch: normalizeClusterSearch,
-  loader: () => getClusterSnapshot().catch(() => null),
+  loader: () => (typeof window === "undefined" ? getClusterSnapshot().catch(() => null) : null),
   pendingComponent: ClusterViewLoading,
   component: ClusterRoute,
 });
@@ -128,12 +128,13 @@ export function ClusterView({
   const fetchSelectedWindow = useCallback(
     async (signal: AbortSignal) => {
       const nextSnapshot = await fetcher(requestedHistoryWindow, signal);
-      if (!signal.aborted) setLoadedHistoryWindow(requestedHistoryWindow);
+      if (!signal.aborted && nextSnapshot.data) setLoadedHistoryWindow(requestedHistoryWindow);
       return nextSnapshot;
     },
     [fetcher, requestedHistoryWindow],
   );
   const { snapshot, refreshing, error } = useHomelabSnapshot(fetchSelectedWindow, initialSnapshot, {
+    view: "cluster",
     refreshKey: requestedHistoryWindow,
   });
   const [selectionNotice, setSelectionNotice] = useState<string | null>(null);
@@ -246,16 +247,9 @@ export function ClusterView({
               aria-live="polite"
               className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
             >
-              {refreshing ? (
-                <RefreshCw
-                  className="size-3.5 animate-spin motion-reduce:animate-none"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Clock3 className="size-3.5" aria-hidden="true" />
-              )}
+              <Clock3 className="size-3.5" aria-hidden="true" />
               <time dateTime={snapshot.observedAt} suppressHydrationWarning>
-                {refreshing ? "Refreshing" : formatSnapshotAge(snapshot.observedAt)}
+                {formatSnapshotAge(snapshot.observedAt)}
               </time>
             </span>
           </div>

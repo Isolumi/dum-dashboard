@@ -82,6 +82,25 @@ afterEach(() => {
 });
 
 describe("useJobsController", () => {
+  it("restores confirmed jobs immediately and waits for verification before bulk actions", async () => {
+    const refresh = deferred<Job[]>();
+    getJobsMock.mockResolvedValueOnce([older, newestHigherId]).mockReturnValueOnce(refresh.promise);
+    const card = renderHook(() => useJobsController());
+    await waitFor(() => expect(card.result.current.status).toBe("ready"));
+    await act(async () => {
+      await card.result.current.remove(older.id);
+    });
+    card.unmount();
+
+    const page = renderHook(() => useJobsController());
+    expect(page.result.current.status).toBe("ready");
+    expect(page.result.current.jobs).toEqual([newestHigherId]);
+    expect(page.result.current.verified).toBe(false);
+    await act(async () => refresh.resolve([]));
+    expect(page.result.current.jobs).toEqual([]);
+    expect(page.result.current.verified).toBe(true);
+  });
+
   it("clears optimistically once and prevents stale reads from restoring deleted rows", async () => {
     const deletion = deferred<void>();
     const stale = deferred<Job[]>();

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { z } from "zod";
+import { useLastGood } from "#/hooks/useLastGood";
 import { usePollingRefresh } from "#/hooks/usePollingRefresh";
 import type { BuyListItem } from "#/lib/database.types";
 import {
@@ -12,6 +14,7 @@ import {
   RenameBuyListItemSchema,
 } from "#/routes/buy-list/buy-list.schemas";
 
+const savedItems = z.array(z.object({ id: z.string(), name: z.string(), created_at: z.string() }));
 const LOAD_ERROR = "Could not refresh Buy list. Check your connection and try again.";
 const WRITE_ERROR = "Could not save your change. Check your connection and try again.";
 const TIMESTAMP_FRACTION = /\.(\d+)/;
@@ -61,6 +64,11 @@ export function useBuyListController(): BuyListController {
     setItems(ordered);
   }, []);
 
+  const cache = useLastGood("Buy list", "buy-list", savedItems, (rows) => {
+    replace(rows);
+    loadedRef.current = true;
+    setStatus("ready");
+  });
   const refresh = useCallback((): Promise<void> => {
     if (readRef.current) return readRef.current;
     const sequence = ++sequenceRef.current;
@@ -73,11 +81,13 @@ export function useBuyListController(): BuyListController {
         const fresh = await getBuyList();
         if (!isCurrent()) return;
         replace(fresh);
+        cache.save(itemsRef.current);
         loadedRef.current = true;
         setStatus("ready");
         setLoadError(null);
       } catch {
         if (!isCurrent()) return;
+        cache.fail();
         setLoadError(LOAD_ERROR);
         setStatus(loadedRef.current ? "ready" : "error");
       }
@@ -86,7 +96,7 @@ export function useBuyListController(): BuyListController {
     });
     readRef.current = request;
     return request;
-  }, [replace]);
+  }, [cache, replace]);
 
   useEffect(() => {
     void refresh();
@@ -119,10 +129,11 @@ export function useBuyListController(): BuyListController {
         // Both success and failure invalidate any read begun during this write.
         sequenceRef.current += 1;
         pendingRef.current.delete(id);
+        if (!pendingRef.current.size) cache.edit(itemsRef.current);
         setPendingIds(new Set(pendingRef.current));
       }
     },
-    [],
+    [cache],
   );
 
   const add = useCallback(

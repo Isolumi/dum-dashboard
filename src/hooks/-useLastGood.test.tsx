@@ -1,0 +1,93 @@
+import { act, cleanup, renderHook, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { DashboardFreshness, FreshnessIndicator } from "#/components/DashboardFreshness";
+import { useLastGood } from "./useLastGood";
+
+const rows = z.array(z.string());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe("last good tab snapshot", () => {
+  it("restores confirmed empty results but rejects a different view or expired rows", () => {
+    vi.useFakeTimers();
+    const restore = vi.fn();
+    const useRows = (view: string) => useLastGood("List", "list", rows, restore, view);
+    const first = renderHook(() => useRows("active"));
+    act(() => first.result.current.save([]));
+    first.unmount();
+    const second = renderHook(() => useRows("trash"));
+    expect(restore).not.toHaveBeenCalled();
+    second.unmount();
+    const third = renderHook(() => useRows("active"));
+    expect(restore).toHaveBeenCalledWith([]);
+    third.unmount();
+    vi.advanceTimersByTime(30 * 60_000 + 1);
+    renderHook(() => useRows("active"));
+    expect(restore).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores corrupt or disabled storage and keeps live data usable", () => {
+    const restore = vi.fn();
+    sessionStorage.setItem("dumq:v1:list", "{");
+    const first = renderHook(() => useLastGood("List", "list", rows, restore));
+    expect(restore).not.toHaveBeenCalled();
+    first.unmount();
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("disabled");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("full");
+    });
+    const { result } = renderHook(() => useLastGood("List", "list", rows, restore));
+    act(() => result.current.save(["current"]));
+    expect(result.current.hasData()).toBe(true);
+  });
+
+  it("reports failed and overdue sources independently, then clears on recovery", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(
+      () => ({
+        first: useLastGood("List", "list", rows, vi.fn()),
+        second: useLastGood("Inbox", "inbox", rows, vi.fn()),
+      }),
+      {
+        wrapper: ({ children }) => (
+          <DashboardFreshness>
+            {children}
+            <FreshnessIndicator />
+          </DashboardFreshness>
+        ),
+      },
+    );
+    act(() => {
+      result.current.first.save([]);
+      result.current.second.save(["row"]);
+    });
+    expect(screen.queryByRole("button")).toBeNull();
+    act(() => result.current.first.fail());
+    expect(screen.getByRole("button", { name: "Stale data for List" })).toBeTruthy();
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(screen.getByRole("button", { name: "Stale data for List, Inbox" })).toBeTruthy();
+    act(() => result.current.first.save([]));
+    expect(screen.getByRole("button", { name: "Stale data for Inbox" })).toBeTruthy();
+    act(() => result.current.second.save([]));
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("does not let an unmounted reader overwrite a newer result", () => {
+    const restore = vi.fn();
+    const mount = () => renderHook(() => useLastGood("List", "list", rows, restore));
+    const first = mount();
+    first.unmount();
+    const second = mount();
+    act(() => second.result.current.save(["new"]));
+    act(() => first.result.current.save(["old"]));
+    second.unmount();
+    mount();
+    expect(restore).toHaveBeenCalledWith(["new"]);
+  });
+});

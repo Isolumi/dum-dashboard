@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Button } from "#/components/ui/button";
 import { Calendar } from "#/components/ui/calendar";
 import { Skeleton } from "#/components/ui/skeleton";
-import { usePollingRefresh } from "#/hooks/usePollingRefresh";
-import type { CalendarEvent } from "./-calendar.api";
-import { getCalendarEvents, startCalendarOAuth } from "./-calendar.functions";
+import { useCalendarEvents } from "./-useCalendarEvents";
+
+import { startCalendarOAuth } from "./-calendar.functions";
 import {
   type DayGroup,
   formatCalendarDateLabel,
@@ -19,50 +19,13 @@ export const Route = createFileRoute("/_layout/calendar/")({
   component: CalendarPage,
 });
 
-type PageStatus = "loading" | "ready" | "disconnected" | "auth_expired" | "error";
-
-const REFRESH_INTERVAL_MS = 10_000;
-
 function CalendarPage() {
-  const today = useMemo(() => new Date(), []);
+  const today = new Date();
 
   const [currentMonth, setCurrentMonth] = useState<Date>(today);
   const [selectedDay, setSelectedDay] = useState<Date>(today);
-  const [events, setEvents] = useState<CalendarEvent[]>([]);
-  const [status, setStatus] = useState<PageStatus>("loading");
+  const { events, status, setStatus, retry } = useCalendarEvents(currentMonth);
   const [connecting, setConnecting] = useState(false);
-  const loadRequestRef = useRef(0);
-
-  const load = useCallback(
-    async ({ showLoading = true }: { showLoading?: boolean } = {}) => {
-      const requestId = ++loadRequestRef.current;
-      if (showLoading) setStatus("loading");
-
-      const timeMin = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
-      const timeMax = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1);
-
-      try {
-        const result = await getCalendarEvents({
-          data: {
-            time_min: timeMin.toISOString(),
-            time_max: timeMax.toISOString(),
-          },
-        });
-        if (requestId !== loadRequestRef.current) return;
-        setEvents(result.events);
-        setStatus(result.status === "ready" ? "ready" : result.status);
-      } catch (err: unknown) {
-        if (requestId !== loadRequestRef.current) return;
-        const e = err as { type?: string };
-        if (e?.type === "auth_expired") {
-          setStatus("auth_expired");
-        } else {
-          setStatus((current) => (showLoading || current === "loading" ? "error" : current));
-        }
-      }
-    },
-    [currentMonth],
-  );
 
   async function handleConnectCalendar() {
     setConnecting(true);
@@ -74,18 +37,6 @@ function CalendarPage() {
       setConnecting(false);
     }
   }
-
-  // Initial load + reload when month changes
-  useEffect(() => {
-    void load();
-    return () => {
-      loadRequestRef.current += 1;
-    };
-  }, [load]);
-
-  usePollingRefresh(() => load({ showLoading: false }), REFRESH_INTERVAL_MS, {
-    skipWhilePending: true,
-  });
 
   const eventDates = useMemo(
     () =>
@@ -107,12 +58,24 @@ function CalendarPage() {
 
   const upcomingGroups: DayGroup[] = useMemo(() => {
     const from = new Date(selectedDay.getFullYear(), selectedDay.getMonth(), selectedDay.getDate());
-    return groupEventsByDay(getUpcomingEvents(events, from, 5));
+    return groupEventsByDay(getUpcomingEvents(events, from, events.length));
   }, [events, selectedDay]);
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-6">
-      <h1 className="text-xl font-semibold">Calendar</h1>
+    <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-3 sm:p-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold">Calendar</h1>
+        <Button
+          variant="outline"
+          onClick={() => {
+            const now = new Date();
+            setCurrentMonth(now);
+            setSelectedDay(now);
+          }}
+        >
+          Today
+        </Button>
+      </div>
 
       {(status === "disconnected" || status === "auth_expired") && (
         <div className="flex flex-col items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-4">
@@ -133,32 +96,53 @@ function CalendarPage() {
       )}
 
       {status === "error" && (
-        <p className="text-sm text-destructive">Could not load calendar events. Try refreshing.</p>
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 text-sm text-destructive"
+        >
+          Could not load calendar events.
+          <Button variant="outline" onClick={() => void retry()}>
+            Try again
+          </Button>
+        </div>
       )}
 
       <div className="flex flex-col gap-6 md:flex-row md:items-start">
         {/* Left: month grid */}
         <div className="shrink-0">
-          {status === "loading" ? (
-            <Skeleton className="h-72 w-72 rounded-md" />
-          ) : (
-            <Calendar
-              mode="single"
-              selected={selectedDay}
-              onSelect={(day) => day && setSelectedDay(day)}
-              month={currentMonth}
-              onMonthChange={setCurrentMonth}
-              modifiers={{ hasEvent: eventDates }}
-              modifiersClassNames={{
-                hasEvent:
-                  "after:absolute after:bottom-1 after:left-1/2 after:-translate-x-1/2 after:size-1 after:rounded-full after:bg-primary",
-              }}
-            />
-          )}
+          <Calendar
+            className="mx-auto rounded-xl border bg-card [--cell-size:clamp(2rem,11vw,2.5rem)]"
+            mode="single"
+            selected={selectedDay}
+            onSelect={(day) => {
+              if (day) {
+                setSelectedDay(day);
+                setCurrentMonth(day);
+              }
+            }}
+            month={currentMonth}
+            onMonthChange={(month) => {
+              setCurrentMonth(month);
+              setSelectedDay(new Date(month.getFullYear(), month.getMonth(), 1));
+            }}
+            modifiers={{ hasEvent: eventDates }}
+            modifiersClassNames={{
+              hasEvent:
+                "after:absolute after:bottom-1 after:left-1/2 after:-translate-x-1/2 after:size-1 after:rounded-full after:bg-primary",
+            }}
+          />
         </div>
 
         {/* Right: event list */}
-        <div className="flex-1 md:border-l md:border-border md:pl-6">
+        <div className="min-w-0 flex-1 md:border-l md:border-border md:pl-6">
+          <h2 className="mb-4 text-sm font-medium" aria-live="polite">
+            From{" "}
+            {selectedDay.toLocaleDateString("en-CA", {
+              weekday: "short",
+              month: "long",
+              day: "numeric",
+            })}
+          </h2>
           {status === "loading" && (
             <div className="flex flex-col gap-4">
               {Array.from({ length: 3 }).map((_, i) => (
@@ -186,8 +170,12 @@ function CalendarPage() {
                       <div key={event.id} className="flex items-center gap-3">
                         <div className="h-9 w-0.5 shrink-0 rounded-full bg-primary" />
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm text-foreground">{event.summary}</p>
-                          <p className="text-xs text-muted-foreground">{formatEventTime(event)}</p>
+                          <p className="min-w-0 text-sm break-words text-foreground">
+                            {event.summary || "Untitled event"}
+                          </p>
+                          <p className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                            {formatEventTime(event)}
+                          </p>
                         </div>
                       </div>
                     ))}

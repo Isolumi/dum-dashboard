@@ -66,9 +66,11 @@ export function MoniesPage() {
         </Button>
       </div>
 
-      {controller.summary ? <OwedSummary summary={controller.summary} className="mt-4" /> : null}
+      {controller.summary ? (
+        <OwedSummary summary={controller.summary} className="mt-4 rounded-xl border bg-card p-4" />
+      ) : null}
 
-      <div className="mt-6 flex items-center justify-between gap-4 border-b border-border">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-b border-border">
         <nav className="flex" aria-label="Entry views">
           <Button
             type="button"
@@ -104,7 +106,7 @@ export function MoniesPage() {
 
         {controller.status === "error" ? (
           <Alert variant="destructive">
-            <AlertTitle>Could not load entries</AlertTitle>
+            <AlertTitle>Entries unavailable</AlertTitle>
             <AlertDescription>
               <p>{controller.loadError}</p>
               <Button
@@ -131,7 +133,10 @@ export function MoniesPage() {
         ) : null}
 
         {controller.status === "ready" && controller.totalPages > 1 ? (
-          <nav className="flex items-center justify-end gap-3" aria-label="Entry pages">
+          <nav
+            className="flex flex-wrap items-center justify-center gap-2 sm:justify-end"
+            aria-label="Entry pages"
+          >
             <Button
               type="button"
               variant="outline"

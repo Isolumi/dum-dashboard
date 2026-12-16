@@ -28,6 +28,7 @@ export function CameraPlayer({
   className,
   elementFactory = createCameraStreamElement,
 }: CameraPlayerProps) {
+  const [attempt, setAttempt] = useState(0);
   const hostRef = useRef<HTMLDivElement>(null);
   const [playbackState, setPlaybackState] = useState<CameraPlaybackState>("loading");
 
@@ -64,22 +65,37 @@ export function CameraPlayer({
         player.remove();
       }
     };
-  }, [elementFactory, stream]);
+  }, [elementFactory, stream, attempt]);
 
   return (
     <section aria-label={label} className={className}>
       <div
         data-testid="camera-player-frame"
-        className="relative aspect-video overflow-hidden border border-border bg-muted"
+        className="relative aspect-video overflow-hidden rounded-lg border border-border bg-muted"
       >
         <div ref={hostRef} data-testid="camera-player-host" className="absolute inset-0" />
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <div
+          className={
+            playbackState === "live"
+              ? "pointer-events-none absolute right-3 top-3 rounded-md bg-background/80 px-2 py-1 text-xs"
+              : "pointer-events-none absolute inset-0 flex flex-col gap-3 items-center justify-center text-sm"
+          }
+        >
           <span
             aria-live="polite"
             className={playbackState === "live" ? "text-foreground" : "text-muted-foreground"}
           >
             {stateText[playbackState]}
           </span>
+          {playbackState === "offline" && stream === "camera-high" && (
+            <button
+              type="button"
+              className="pointer-events-auto rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent"
+              onClick={() => setAttempt((n) => n + 1)}
+            >
+              Reconnect
+            </button>
+          )}
         </div>
       </div>
     </section>

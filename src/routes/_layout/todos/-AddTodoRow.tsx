@@ -40,16 +40,23 @@ function AddTodoRowComponent({ onCreate, compact = false }: AddTodoRowProps) {
     setIsExpanded(false);
   }, []);
 
-  const handleSubmit = useCallback(() => {
-    if (name.trim().length === 0) return;
-    onCreate({
-      name: name.trim(),
-      priority: "low",
-      due_date: dueDate,
-      due_date_has_time: dueDateHasTime,
-    });
-    resetForm();
-  }, [name, dueDate, dueDateHasTime, onCreate, resetForm]);
+  const handleSubmit = useCallback(
+    (again = false) => {
+      if (name.trim().length === 0) return;
+      onCreate({
+        name: name.trim(),
+        priority: "low",
+        due_date: dueDate,
+        due_date_has_time: dueDateHasTime,
+      });
+      if (again) {
+        setName("");
+        setDueDate(null);
+        setDueDateHasTime(false);
+      } else resetForm();
+    },
+    [name, dueDate, dueDateHasTime, onCreate, resetForm],
+  );
 
   if (!isExpanded) {
     return (
@@ -76,7 +83,7 @@ function AddTodoRowComponent({ onCreate, compact = false }: AddTodoRowProps) {
         aria-label="Add a new todo"
       >
         <Plus className={cn("text-muted-foreground", compact && "justify-self-center")} />
-        <span className={cn("italic text-muted-foreground", compact ? "text-xs" : "text-sm")}>
+        <span className={cn("font-medium text-primary", compact ? "text-xs" : "text-sm")}>
           Add a todo...
         </span>
       </div>
@@ -108,9 +115,10 @@ function AddTodoRowComponent({ onCreate, compact = false }: AddTodoRowProps) {
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
             if (e.key === "Enter") {
               e.preventDefault();
-              handleSubmit();
+              handleSubmit(e.shiftKey);
             } else if (e.key === "Escape") {
               e.preventDefault();
               resetForm();
@@ -139,9 +147,19 @@ function AddTodoRowComponent({ onCreate, compact = false }: AddTodoRowProps) {
           />
         </div>
 
-        <Button type="submit" size="sm" className="h-9 min-h-0 shrink-0">
+        <Button type="submit" disabled={!name.trim()} size="sm" className="h-9 min-h-0 shrink-0">
           Add
         </Button>
+      </div>
+      <div className="flex items-center justify-between gap-2 px-3 pb-1.5 text-xs text-muted-foreground">
+        <span className="hidden sm:inline">Shift + Enter to add another</span>
+        <button
+          type="button"
+          onClick={resetForm}
+          className="ml-auto min-h-7 rounded px-2 hover:bg-accent hover:text-foreground"
+        >
+          Cancel
+        </button>
       </div>
     </form>
   );

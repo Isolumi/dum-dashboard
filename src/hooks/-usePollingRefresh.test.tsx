@@ -8,6 +8,7 @@ import { usePollingRefresh } from "./usePollingRefresh";
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -20,6 +21,25 @@ describe("usePollingRefresh", () => {
     await vi.advanceTimersByTimeAsync(3000);
 
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("pauses hidden tabs, catches up once on return and retries after reconnecting", async () => {
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const refresh = vi.fn();
+    const view = renderHook(() => usePollingRefresh(refresh, 3000));
+    visibility.mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(refresh).not.toHaveBeenCalled();
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event("online"));
+    expect(refresh).toHaveBeenCalledTimes(2);
+    view.unmount();
+    window.dispatchEvent(new Event("online"));
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 
   it("can skip a refresh while the previous refresh is pending", async () => {

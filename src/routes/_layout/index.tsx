@@ -20,10 +20,10 @@ function loadToolData(): Record<string, unknown> {
 
 function OverviewError() {
   return (
-    <div className="p-6">
+    <main className="@container mx-auto w-full max-w-[88rem] p-3 sm:p-5 xl:p-7">
       <h1 className="sr-only">Overview</h1>
       <p className="text-sm text-destructive">Could not load overview. Refresh to try again.</p>
-    </div>
+    </main>
   );
 }
 
@@ -37,24 +37,24 @@ function OverviewPage() {
   const toolData = Route.useLoaderData();
 
   return (
-    <div className="p-6">
+    <main className="@container mx-auto w-full max-w-[88rem] p-3 sm:p-5 xl:p-7">
       <h1 className="sr-only">Overview</h1>
-      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[2fr_1fr] md:gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 @[48rem]:grid-cols-[minmax(0,1.75fr)_minmax(18rem,1fr)] @[62rem]:gap-5">
         {primaryTools.length > 0 && (
-          <div className="grid items-start gap-4 md:gap-6">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 @[62rem]:gap-5">
             {primaryTools.map((tool) => (
               <tool.BentoCard key={tool.id} tool={tool} data={toolData[tool.id]} />
             ))}
           </div>
         )}
         {sideTools.length > 0 && (
-          <div className="grid items-start gap-4 md:gap-6">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 @[62rem]:gap-5">
             {sideTools.map((tool) => (
               <tool.BentoCard key={tool.id} tool={tool} data={toolData[tool.id]} />
             ))}
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }

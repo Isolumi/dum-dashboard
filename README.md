@@ -4,6 +4,19 @@ A private, Tailscale-only personal dashboard for dumachine. Its Homelab section 
 Argo CD, GitHub Actions, GHCR, Prometheus, private service probes, and live pod logs in one read-only
 interface.
 
+## Dashboard refresh behavior
+
+Todos, Buy list, Jobs, Calendar and Monies display the last successful result while refreshing.
+The dashboard reuses snapshots up to 30 minutes old from this tab’s session storage. A first visit,
+expired snapshot or unavailable storage falls back to the normal loading state. Empty results count
+as successful reads. Calendar snapshots contain event IDs, titles and times and are cleared when
+access expires. Monies separates the overview from the selected page and view.
+
+The Stale button beside the clock shows which personal tools failed to refresh or have gone
+30 seconds without a successful read. Open it to check their last refresh times. Polling pauses
+in hidden tabs and resumes when visible. Homelab keeps its own freshness labels and shares
+snapshots in memory during navigation. Camera video and live logs are never cached.
+
 ## Homelab views
 
 - **Overview:** cluster and workload health, active issues, resources, activity, and services.

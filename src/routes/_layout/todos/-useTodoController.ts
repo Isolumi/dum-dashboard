@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { z } from "zod";
+import { useLastGood } from "#/hooks/useLastGood";
 import { usePollingRefresh } from "#/hooks/usePollingRefresh";
 import type { Todo, TodoPriority, TodoStatus } from "#/lib/database.types";
 import {
@@ -19,6 +21,21 @@ import {
   type TodoGroups,
   type TodoSection,
 } from "./-todoUtils";
+
+const savedTodos = z.array(
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    created_at: z.string(),
+    status: z.enum(["not_started", "started", "complete"]),
+    priority: z.enum(["high", "low"]),
+    due_date: z.string().nullable(),
+    due_date_has_time: z.boolean(),
+    sort_order: z.number(),
+    today_date: z.string().nullable(),
+    today_sort_order: z.number().nullable(),
+  }),
+);
 
 const POLL_INTERVAL_MS = 3_000;
 const MUTATION_ERROR_DURATION_MS = 4_000;
@@ -97,6 +114,7 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
   const mutationCountRef = useRef(0);
   const mutationRevisionRef = useRef(0);
   const loadRequestRef = useRef(0);
+  const lastSettledRef = useRef(0);
   const updateQueuesRef = useRef(new Map<string, Promise<void>>());
   const updateVersionsRef = useRef(new Map<string, number>());
   const updateCommittedRef = useRef(new Map<string, TodoUpdateState>());
@@ -110,6 +128,12 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
     todosRef.current = next;
     setTodos(next);
   }, []);
+
+  const cache = useLastGood("Todos", "todos", savedTodos, (rows) => {
+    if (hasInitialTodos) return;
+    replaceTodos(() => rows);
+    setStatus("ready");
+  });
 
   const markPending = useCallback((id: string) => {
     pendingIdsRef.current.add(id);
@@ -177,27 +201,31 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
       const requestId = ++loadRequestRef.current;
       const revisionAtRequestStart = mutationRevisionRef.current;
       const mutationActiveAtRequestStart = mutationCountRef.current > 0;
-      if (showLoading) setStatus("loading");
+      if (showLoading && !cache.hasData()) setStatus("loading");
 
       try {
         const fresh = await getTodos();
-        if (requestId !== loadRequestRef.current) return;
+        if (requestId <= lastSettledRef.current) return;
+        lastSettledRef.current = requestId;
         const mutationOverlappedRequest =
           mutationActiveAtRequestStart ||
           mutationCountRef.current > 0 ||
           mutationRevisionRef.current !== revisionAtRequestStart;
         if (!mutationOverlappedRequest) {
           replaceTodos(() => fresh);
+          cache.save(fresh);
           setLoadError(null);
         }
         setStatus("ready");
       } catch {
-        if (requestId !== loadRequestRef.current) return;
+        if (requestId <= lastSettledRef.current) return;
+        lastSettledRef.current = requestId;
+        cache.fail();
         setLoadError(LOAD_ERROR);
-        setStatus((current) => (showLoading || current === "loading" ? "error" : current));
+        setStatus((current) => (current === "ready" ? current : "error"));
       }
     },
-    [replaceTodos],
+    [cache, replaceTodos],
   );
 
   useEffect(() => {
@@ -224,11 +252,15 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
     };
   }, [refreshClock]);
 
-  usePollingRefresh(() => {
-    if (draggingRef.current) return;
-    refreshClock();
-    return loadTodos({ showLoading: false });
-  }, POLL_INTERVAL_MS);
+  usePollingRefresh(
+    () => {
+      if (draggingRef.current) return;
+      refreshClock();
+      return loadTodos({ showLoading: false });
+    },
+    POLL_INTERVAL_MS,
+    { skipWhilePending: true },
+  );
 
   const setDragging = useCallback(
     (active: boolean) => {
@@ -245,7 +277,8 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
 
   const endMutation = useCallback(() => {
     mutationCountRef.current = Math.max(0, mutationCountRef.current - 1);
-  }, []);
+    if (!mutationCountRef.current) cache.edit(todosRef.current);
+  }, [cache]);
 
   const create = useCallback(
     async (fields: {
