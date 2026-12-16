@@ -13,6 +13,6 @@ resources:
   - network-policy.yml
 images:
   - name: ghcr.io/isolumi/dum-dashboard
-    newTag: a1cf3ef11ac7fca9a7a26c1a1fe2784ce50a008c
+    newTag: fb720b675a21dd27105f9cbb60c5d6b796617e67
   - name: ghcr.io/isolumi/homelab-gateway
-    newTag: a1cf3ef11ac7fca9a7a26c1a1fe2784ce50a008c
+    newTag: fb720b675a21dd27105f9cbb60c5d6b796617e67
