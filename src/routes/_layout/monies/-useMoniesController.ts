@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { forgetSnapshot, useLastGood } from "#/hooks/useLastGood";
+import { savedPage } from "./-responseSchemas";
 
 import { usePollingRefresh } from "#/hooks/usePollingRefresh";
 import {
@@ -104,6 +106,19 @@ export function useMoniesController(): MoniesController {
     [],
   );
 
+  const cache = useLastGood(
+    "Monies",
+    "entries",
+    savedPage,
+    (data) => {
+      setUsers(data.users);
+      setSummary(data.summary);
+      setLoadedBuffer({ view, page }, data.expenses, data.total);
+      setStatus("ready");
+    },
+    contextKey({ view, page }),
+  );
+
   const updateOwnedBuffer = useCallback(
     (
       context: MoniesListContext,
@@ -139,6 +154,8 @@ export function useMoniesController(): MoniesController {
 
   const beginMutation = useCallback((context: MoniesListContext) => {
     const key = contextKey(context);
+    forgetSnapshot("entries");
+    forgetSnapshot("balance");
     mutationCountRef.current += 1;
     activeMutationContextsRef.current.set(
       key,
@@ -175,7 +192,7 @@ export function useMoniesController(): MoniesController {
       const key = contextKey(context);
       const revisionAtRequestStart = mutationContextRevisionsRef.current.get(key) ?? 0;
       const mutationActiveAtRequestStart = activeMutationContextsRef.current.has(key);
-      if (showLoading) setStatus("loading");
+      if (showLoading && !cache.hasData()) setStatus("loading");
 
       try {
         const usersRequest = usersLoadedRef.current
@@ -206,6 +223,12 @@ export function useMoniesController(): MoniesController {
         if (!mutationOverlappedRequest) {
           usersRef.current = freshUsers;
           usersLoadedRef.current = true;
+          cache.save({
+            users: freshUsers,
+            summary: freshSummary,
+            expenses: freshPage.items,
+            total: freshPage.total,
+          });
           setUsers(freshUsers);
           setSummary(freshSummary);
           setLoadedBuffer(context, freshPage.items, freshPage.total);
@@ -222,11 +245,12 @@ export function useMoniesController(): MoniesController {
         ) {
           return;
         }
+        cache.fail();
         setLoadError(LOAD_ERROR);
-        setStatus((current) => (showLoading || current === "loading" ? "error" : current));
+        setStatus((current) => (current === "loading" ? "error" : current));
       }
     },
-    [selectContext, setLoadedBuffer],
+    [cache, selectContext, setLoadedBuffer],
   );
 
   useEffect(() => {
@@ -236,6 +260,7 @@ export function useMoniesController(): MoniesController {
   usePollingRefresh(
     () => loadPage(selectedContextRef.current, { showLoading: false }),
     POLL_INTERVAL_MS,
+    { skipWhilePending: true },
   );
 
   const setView = useCallback(

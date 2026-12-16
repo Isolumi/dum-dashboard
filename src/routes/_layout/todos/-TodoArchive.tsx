@@ -21,7 +21,7 @@ export function TodoArchive({
       <span role="status" className="sr-only">
         {announcement}
       </span>
-      {controller.loadError && (
+      {controller.status === "error" && controller.loadError && (
         <Alert variant="destructive">
           <AlertDescription className="flex items-center justify-between gap-3">
             {controller.loadError}
@@ -31,7 +31,7 @@ export function TodoArchive({
           </AlertDescription>
         </Alert>
       )}
-      {completed.length === 0 && !controller.loadError && (
+      {completed.length === 0 && controller.status === "ready" && (
         <p className="px-4 py-3 text-sm text-muted-foreground">No completed items</p>
       )}
       <div role="list">

@@ -114,7 +114,7 @@ export function BuyList({
           <Skeleton className="h-8 w-full motion-reduce:animate-none" />
         </div>
       ) : null}
-      {controller.loadError ? (
+      {controller.status === "error" && controller.loadError ? (
         <div role="alert" className="text-sm text-destructive">
           <p>{controller.loadError}</p>
           <Button

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertCircle, Clock3, GitBranch, RefreshCw } from "lucide-react";
+import { AlertCircle, Clock3, GitBranch } from "lucide-react";
 
 import type { DeploymentSnapshot } from "@shared/homelab/contracts";
 import { Skeleton } from "#/components/ui/skeleton";
@@ -14,7 +14,7 @@ const fetchDeploymentSnapshot: DeploymentSnapshotFetcher = (signal) =>
   getDeploymentSnapshot({ signal });
 
 export const Route = createFileRoute("/_layout/homelab/deployments")({
-  loader: () => getDeploymentSnapshot().catch(() => null),
+  loader: () => (typeof window === "undefined" ? getDeploymentSnapshot().catch(() => null) : null),
   pendingComponent: DeploymentsLoading,
   component: DeploymentsRoute,
 });
@@ -46,7 +46,7 @@ export function DeploymentsView({
   initialSnapshot: DeploymentSnapshot | null;
   fetcher: DeploymentSnapshotFetcher;
 }) {
-  const { snapshot, refreshing, error } = useHomelabSnapshot(fetcher, initialSnapshot);
+  const { snapshot, error } = useHomelabSnapshot(fetcher, initialSnapshot, { view: "deployments" });
 
   if (!snapshot && !error) return <DeploymentsLoading />;
   if (!snapshot) {
@@ -89,15 +89,8 @@ export function DeploymentsView({
           <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
             <StatusBadge status={error ? "unknown" : snapshot.status} />
             <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              {refreshing ? (
-                <RefreshCw
-                  className="size-3.5 animate-spin motion-reduce:animate-none"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Clock3 className="size-3.5" aria-hidden="true" />
-              )}
-              {refreshing ? "Refreshing" : formatSnapshotAge(snapshot.observedAt)}
+              <Clock3 className="size-3.5" aria-hidden="true" />
+              {formatSnapshotAge(snapshot.observedAt)}
             </span>
           </div>
         </div>

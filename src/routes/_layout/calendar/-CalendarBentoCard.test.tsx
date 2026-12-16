@@ -52,6 +52,25 @@ function deferred<T>() {
 }
 
 describe("CalendarBentoCard", () => {
+  it("stores only display fields and clears saved events on a disconnect", async () => {
+    const event = {
+      ...makeEvent("1", "Team sync", "2030-04-14T09:00:00"),
+      description: "private details",
+    };
+    vi.mocked(getCalendarEvents)
+      .mockResolvedValueOnce({ status: "ready", events: [event] })
+      .mockResolvedValueOnce({ status: "disconnected", events: [] });
+    const first = render(<CalendarBentoCard tool={mockTool} data={null} />);
+    expect(await screen.findByText("Team sync")).toBeTruthy();
+    expect(sessionStorage.getItem("dumq:v1:agenda")).not.toContain("private details");
+    first.unmount();
+    render(<CalendarBentoCard tool={mockTool} data={null} />);
+    expect(screen.getByText("Team sync")).toBeTruthy();
+    expect(await screen.findByText(/Calendar disconnected/)).toBeTruthy();
+    expect(screen.queryByText("Team sync")).toBeNull();
+    expect(sessionStorage.getItem("dumq:v1:agenda")).toBeNull();
+  });
+
   it("shows upcoming events once loaded", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 7, 13, 12));

@@ -1,5 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLastGood } from "#/hooks/useLastGood";
+import { usePollingRefresh } from "#/hooks/usePollingRefresh";
+import { savedBalance } from "./-responseSchemas";
 
 import { Skeleton } from "#/components/ui/skeleton";
 import { getMoniesExpenses, getMoniesSummary } from "#/routes/monies/monies.functions";
@@ -26,54 +29,38 @@ export function MoniesBentoCard({ tool: _tool, data: _data }: { tool: ToolEntry;
   const [summary, setSummary] = useState<MoniesSummary | null>(null);
   const [status, setStatus] = useState<BentoStatus>("loading");
 
+  const sequence = useRef(0);
+  const cache = useLastGood("Monies", "balance", savedBalance, (data) => {
+    setExpenses(data.expenses);
+    setSummary(data.summary);
+    setStatus("ready");
+  });
+  const load = useCallback(async () => {
+    const request = ++sequence.current;
+    try {
+      const [page, freshSummary] = await Promise.all([
+        getMoniesExpenses({ data: { page: 1, pageSize: MAX_EXPENSES } }),
+        getMoniesSummary(),
+      ]);
+      if (request !== sequence.current) return;
+      const rows = page.items.slice(0, MAX_EXPENSES);
+      cache.save({ expenses: rows, summary: freshSummary });
+      setExpenses(rows);
+      setSummary(freshSummary);
+      setStatus("ready");
+    } catch {
+      if (request !== sequence.current) return;
+      cache.fail();
+      setStatus(cache.hasData() ? "ready" : "error");
+    }
+  }, [cache]);
   useEffect(() => {
-    let cancelled = false;
-    let intervalId: ReturnType<typeof setInterval> | undefined;
-    let latestRequestId = 0;
-
-    async function loadEntries() {
-      const requestId = ++latestRequestId;
-      try {
-        const [page, freshSummary] = await Promise.all([
-          getMoniesExpenses({ data: { page: 1, pageSize: MAX_EXPENSES } }),
-          getMoniesSummary(),
-        ]);
-        if (cancelled || requestId !== latestRequestId) return;
-        setExpenses(page.items.slice(0, MAX_EXPENSES));
-        setSummary(freshSummary);
-        setStatus("ready");
-      } catch {
-        if (!cancelled && requestId === latestRequestId) setStatus("error");
-      }
-    }
-
-    function stopRefresh() {
-      if (intervalId === undefined) return;
-      clearInterval(intervalId);
-      intervalId = undefined;
-    }
-
-    function startRefresh() {
-      if (document.visibilityState !== "visible" || intervalId !== undefined) return;
-      intervalId = setInterval(() => void loadEntries(), REFRESH_INTERVAL_MS);
-    }
-
-    function handleVisibilityChange() {
-      if (document.visibilityState === "visible") startRefresh();
-      else stopRefresh();
-    }
-
-    void loadEntries();
-    startRefresh();
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
+    void load();
     return () => {
-      cancelled = true;
-      latestRequestId += 1;
-      stopRefresh();
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      sequence.current += 1;
     };
-  }, []);
+  }, [load]);
+  usePollingRefresh(load, REFRESH_INTERVAL_MS, { skipWhilePending: true });
 
   return (
     <Link

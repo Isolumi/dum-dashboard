@@ -18,9 +18,13 @@ export function usePollingRefresh(
   useEffect(() => {
     let refreshPending = false;
 
-    const interval = setInterval(() => {
+    let interval: ReturnType<typeof setInterval> | undefined;
+    let lastRefresh = Date.now();
+    const poll = () => {
+      if (document.visibilityState === "hidden") return;
       if (skipWhilePending && refreshPending) return;
 
+      lastRefresh = Date.now();
       const refresh = callbackRef.current();
       if (skipWhilePending) {
         refreshPending = true;
@@ -28,8 +32,25 @@ export function usePollingRefresh(
           refreshPending = false;
         });
       }
-    }, intervalMs);
+    };
 
-    return () => clearInterval(interval);
+    const resume = () => {
+      clearInterval(interval);
+      if (document.visibilityState === "hidden") return;
+      if (Date.now() - lastRefresh >= intervalMs) poll();
+      interval = setInterval(poll, intervalMs);
+    };
+    const reconnect = () => {
+      lastRefresh = 0;
+      resume();
+    };
+    resume();
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("online", reconnect);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("online", reconnect);
+    };
   }, [intervalMs, skipWhilePending]);
 }

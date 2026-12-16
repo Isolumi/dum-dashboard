@@ -1,6 +1,12 @@
 import { createServerOnlyFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import {
+  MoniesExpensePageSchema,
+  MoniesUserListSchema,
+  MoniesSummarySchema,
+  MoniesExpenseSchema,
+} from "#/routes/_layout/monies/-responseSchemas";
 import type {
   CreateMoniesExpenseInput,
   MoniesExpense,
@@ -14,67 +20,6 @@ import { requireServerEnv } from "./runtime-env";
 const REQUEST_TIMEOUT_MS = 5_000;
 const PRODUCTION_ORIGIN = "http://monies.monies.svc.cluster.local:3333";
 const LOCAL_ORIGIN_PATTERN = /^http:\/\/(?:localhost|127\.0\.0\.1):\d{1,5}\/?$/;
-const STORED_MONEY_PATTERN = /^-?(?:0|[1-9]\d{0,9})\.\d{2}$/;
-const AGGREGATE_MONEY_PATTERN = /^(?:0|[1-9]\d*)\.\d{2}$/;
-
-const UuidSchema = z.string().uuid();
-const StoredMoneySchema = z.string().regex(STORED_MONEY_PATTERN);
-const AggregateMoneySchema = z.string().regex(AGGREGATE_MONEY_PATTERN);
-const TimestampSchema = z.string().datetime({ offset: true });
-const PurchaseDateSchema = TimestampSchema.refine(
-  (value) => /[+-]\d{2}:\d{2}$/.test(value),
-  "must include a time-zone offset",
-);
-
-const MoniesUserSchema: z.ZodType<MoniesUser> = z
-  .object({
-    id: UuidSchema,
-    name: z.string(),
-  })
-  .strict();
-
-const MoniesExpenseSchema: z.ZodType<MoniesExpense> = z
-  .object({
-    id: UuidSchema,
-    item: z.string(),
-    amount: StoredMoneySchema,
-    owedAmount: StoredMoneySchema.nullable(),
-    payer: MoniesUserSchema,
-    debtor: MoniesUserSchema.nullable(),
-    purchaseDate: PurchaseDateSchema,
-    createdAt: TimestampSchema,
-    updatedAt: TimestampSchema,
-    deletedAt: TimestampSchema.nullable(),
-  })
-  .strict();
-
-const MoniesExpensePageSchema: z.ZodType<MoniesExpensePage> = z
-  .object({
-    items: z.array(MoniesExpenseSchema),
-    page: z.number().int().min(1),
-    pageSize: z.number().int().min(1).max(100),
-    total: z.number().int().nonnegative(),
-  })
-  .strict();
-
-const MoniesUserListSchema = z.array(MoniesUserSchema);
-
-const MoniesSummarySchema: z.ZodType<MoniesSummary> = z
-  .object({
-    amount: AggregateMoneySchema,
-    debtor: MoniesUserSchema.nullable(),
-    creditor: MoniesUserSchema.nullable(),
-  })
-  .strict()
-  .superRefine((value, context) => {
-    const isSettled = value.amount === "0.00";
-    if (isSettled && (value.debtor !== null || value.creditor !== null)) {
-      context.addIssue({ code: z.ZodIssueCode.custom, message: "settled summary must omit users" });
-    }
-    if (!isSettled && (value.debtor === null || value.creditor === null)) {
-      context.addIssue({ code: z.ZodIssueCode.custom, message: "owed summary must include users" });
-    }
-  });
 
 export class MoniesApiError extends Error {
   constructor() {

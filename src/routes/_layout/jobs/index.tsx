@@ -37,13 +37,17 @@ export function JobsPage() {
           <OpenAllJobsButton
             jobs={controller.jobs}
             disabled={
-              controller.status !== "ready" || controller.loadError !== null || controller.clearing
+              !controller.verified ||
+              controller.status !== "ready" ||
+              controller.loadError !== null ||
+              controller.clearing
             }
           />
           <DeleteAllJobsButton
             count={controller.jobs.length}
             onDelete={controller.clear}
             disabled={
+              !controller.verified ||
               controller.status !== "ready" ||
               controller.loadError !== null ||
               controller.clearing ||

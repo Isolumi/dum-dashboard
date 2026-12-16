@@ -259,7 +259,7 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
         <TodoBoardSkeleton compact={compact} />
       ) : (
         <>
-          {controller.loadError && (
+          {controller.status === "error" && controller.loadError && (
             <Alert variant="destructive">
               <AlertCircle />
               <AlertTitle>Error</AlertTitle>

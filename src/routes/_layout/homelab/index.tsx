@@ -7,7 +7,6 @@ import {
   Clock3,
   ExternalLink,
   GitBranch,
-  RefreshCw,
   Server,
 } from "lucide-react";
 
@@ -32,7 +31,7 @@ import {
 } from "./-StatusBadge";
 
 export const Route = createFileRoute("/_layout/homelab/")({
-  loader: () => getHomelabOverview(),
+  loader: () => (typeof window === "undefined" ? getHomelabOverview().catch(() => null) : null),
   pendingComponent: HomelabOverviewLoading,
   errorComponent: HomelabOverviewError,
   component: HomelabOverviewRoute,
@@ -248,11 +247,9 @@ function ServiceList({ services }: { services: readonly ServiceSummary[] }) {
 
 function HomelabOverviewContent({
   snapshot,
-  refreshing,
   error,
 }: {
   snapshot: OverviewSnapshot;
-  refreshing: boolean;
   error: string | null;
 }) {
   const displayStatus = error ? "unknown" : snapshot.status;
@@ -290,16 +287,9 @@ function HomelabOverviewContent({
               className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
               aria-live="polite"
             >
-              {refreshing ? (
-                <RefreshCw
-                  className="size-3.5 animate-spin motion-reduce:animate-none"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Clock3 className="size-3.5" aria-hidden="true" />
-              )}
+              <Clock3 className="size-3.5" aria-hidden="true" />
               <time dateTime={snapshot.observedAt} suppressHydrationWarning>
-                {refreshing ? "Refreshing" : formatSnapshotAge(snapshot.observedAt)}
+                {formatSnapshotAge(snapshot.observedAt)}
               </time>
             </span>
           </div>
@@ -443,11 +433,12 @@ export function HomelabOverview({
   initialSnapshot,
   fetcher = (signal) => getHomelabOverview({ signal }),
 }: {
-  initialSnapshot: OverviewSnapshot;
+  initialSnapshot: OverviewSnapshot | null;
   fetcher?: (signal: AbortSignal) => Promise<OverviewSnapshot>;
 }) {
-  const { snapshot, refreshing, error } = useHomelabSnapshot(fetcher, initialSnapshot);
-  return <HomelabOverviewContent snapshot={snapshot} refreshing={refreshing} error={error} />;
+  const { snapshot, error } = useHomelabSnapshot(fetcher, initialSnapshot, { view: "overview" });
+  if (!snapshot) return error ? <HomelabOverviewError /> : <HomelabOverviewLoading />;
+  return <HomelabOverviewContent snapshot={snapshot} error={error} />;
 }
 
 function HomelabOverviewRoute() {
@@ -484,9 +475,7 @@ function HomelabOverviewError() {
         <h2 className="mt-3 text-base font-semibold text-foreground">
           Homelab overview is unavailable.
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Refresh the page to request a new snapshot.
-        </p>
+        <p className="mt-1 text-sm text-muted-foreground">Retrying automatically.</p>
       </section>
     </div>
   );

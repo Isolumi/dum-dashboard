@@ -20,6 +20,7 @@ export function JobsBentoCard({ tool: _tool, data: _data }: { tool: ToolEntry; d
     remove,
     clear,
     clearing,
+    verified,
     pendingIds,
   } = useJobsController();
   const jobs = savedJobs.slice(0, MAX_JOBS);
@@ -41,12 +42,18 @@ export function JobsBentoCard({ tool: _tool, data: _data }: { tool: ToolEntry; d
         <div className="flex items-center gap-0.5">
           <OpenAllJobsButton
             jobs={savedJobs}
-            disabled={status !== "ready" || loadError !== null || clearing}
+            disabled={!verified || status !== "ready" || loadError !== null || clearing}
           />
           <DeleteAllJobsButton
             count={savedJobs.length}
             onDelete={clear}
-            disabled={status !== "ready" || loadError !== null || clearing || pendingIds.size > 0}
+            disabled={
+              !verified ||
+              status !== "ready" ||
+              loadError !== null ||
+              clearing ||
+              pendingIds.size > 0
+            }
           />
         </div>
       </div>

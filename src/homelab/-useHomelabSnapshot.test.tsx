@@ -5,7 +5,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ServiceSnapshot } from "@shared/homelab/contracts";
-import { useHomelabSnapshot } from "./useHomelabSnapshot";
+import { HomelabCache, useHomelabSnapshot } from "./useHomelabSnapshot";
 
 const STARTED_AT = "2026-08-04T12:00:00.000Z";
 
@@ -44,6 +44,30 @@ afterEach(() => {
 });
 
 describe("useHomelabSnapshot", () => {
+  it("shares successful snapshots across views and retains counts when a source returns null", async () => {
+    const cache = new Map();
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <HomelabCache.Provider value={cache}>{children}</HomelabCache.Provider>
+    );
+    const initial = serviceSnapshot(STARTED_AT);
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(initial)
+      .mockResolvedValueOnce({ ...initial, data: null, status: "unknown" });
+    const mount = () =>
+      renderHook(() => useHomelabSnapshot<ServiceSnapshot>(fetcher, null, { view: "services" }), {
+        wrapper,
+      });
+    const first = mount();
+    await act(async () => Promise.resolve());
+    first.unmount();
+    const second = mount();
+    expect(second.result.current.snapshot).toEqual(initial);
+    await act(async () => Promise.resolve());
+    expect(second.result.current.error).toBeTruthy();
+    expect(second.result.current.snapshot).toEqual(initial);
+  });
+
   it("catches the production break where an absent initial snapshot is never retried while mounted", async () => {
     const recovered = serviceSnapshot("2026-08-04T12:00:10.000Z");
     const fetcher = vi

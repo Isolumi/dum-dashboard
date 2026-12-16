@@ -1,9 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { z } from "zod";
+import { useLastGood } from "#/hooks/useLastGood";
 import { usePollingRefresh } from "#/hooks/usePollingRefresh";
 import type { Job } from "#/lib/database.types";
 import { deleteAllJobs, deleteJob, getJobs } from "#/routes/jobs/jobs.functions";
 
+const savedJobs = z.array(
+  z.object({
+    id: z.string(),
+    company: z.string(),
+    title: z.string(),
+    saved_at: z.string(),
+    url: z.string(),
+  }),
+);
 const POLL_INTERVAL_MS = 10_000;
 const LOAD_ERROR = "Could not refresh saved jobs. Check your connection and try again.";
 const DELETE_ERROR = "Could not delete saved job. Check your connection and try again.";
@@ -21,6 +32,7 @@ export interface JobsController {
   mutationError: string | null;
   pendingIds: ReadonlySet<string>;
   clearing: boolean;
+  verified: boolean;
   clear(): Promise<boolean>;
   refresh(): Promise<void>;
   remove(id: string): Promise<boolean>;
@@ -45,6 +57,13 @@ export function useJobsController(): JobsController {
     setJobs(next);
   }, []);
 
+  const [verified, setVerified] = useState(false);
+  const cache = useLastGood("Jobs", "jobs", savedJobs, (rows) => {
+    replaceJobs(rows);
+    hasLoadedRef.current = true;
+    setStatus("ready");
+  });
+
   const refresh = useCallback((): Promise<void> => {
     if (clearingRef.current) return Promise.resolve();
     if (refreshPendingRef.current) return refreshPendingRef.current;
@@ -59,10 +78,13 @@ export function useJobsController(): JobsController {
         const visibleJobs = sortJobs(fresh).filter((job) => !pendingIdsRef.current.has(job.id));
         hasLoadedRef.current = true;
         replaceJobs(visibleJobs);
+        if (!pendingIdsRef.current.size) cache.save(visibleJobs);
+        setVerified(true);
         setLoadError(null);
         setStatus("ready");
       } catch {
         if (requestSequence !== requestSequenceRef.current) return;
+        cache.fail();
         setLoadError(LOAD_ERROR);
         setStatus(hasLoadedRef.current ? "ready" : "error");
       }
@@ -71,7 +93,7 @@ export function useJobsController(): JobsController {
     });
     refreshPendingRef.current = request;
     return request;
-  }, [replaceJobs]);
+  }, [cache, replaceJobs]);
 
   useEffect(() => {
     void refresh();
@@ -90,6 +112,7 @@ export function useJobsController(): JobsController {
     replaceJobs([]);
     try {
       await deleteAllJobs();
+      cache.edit([]);
       return true;
     } catch {
       replaceJobs(previous);
@@ -100,7 +123,7 @@ export function useJobsController(): JobsController {
       clearingRef.current = false;
       setClearing(false);
     }
-  }, [replaceJobs]);
+  }, [cache, replaceJobs]);
 
   const remove = useCallback(
     async (id: string): Promise<boolean> => {
@@ -131,15 +154,17 @@ export function useJobsController(): JobsController {
         return false;
       } finally {
         pendingIdsRef.current.delete(id);
+        if (!pendingIdsRef.current.size) cache.edit(jobsRef.current);
         setPendingIds(new Set(pendingIdsRef.current));
       }
     },
-    [replaceJobs],
+    [cache, replaceJobs],
   );
 
   return {
     clear,
     clearing,
+    verified,
     jobs,
     loadError,
     mutationError,

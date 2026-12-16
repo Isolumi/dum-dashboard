@@ -39,7 +39,6 @@ export function PodDetail({
 }) {
   const [detail, setDetail] = useState<PodDetailContract | null>(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(false);
   const requestSequence = useRef(0);
 
@@ -47,7 +46,6 @@ export function PodDetail({
     const requestId = ++requestSequence.current;
     const controller = new AbortController();
     setLoading((current) => (detail ? current : true));
-    setRefreshing(Boolean(detail));
 
     void fetcher(selection, controller.signal)
       .then((nextDetail) => {
@@ -62,7 +60,6 @@ export function PodDetail({
       .finally(() => {
         if (controller.signal.aborted || requestSequence.current !== requestId) return;
         setLoading(false);
-        setRefreshing(false);
       });
 
     return () => {
@@ -149,10 +146,6 @@ export function PodDetail({
             <StatusBadge status={error ? "unknown" : detail.status} />
             {error ? (
               <span className="text-xs font-medium text-health-unknown">Stale pod details</span>
-            ) : refreshing ? (
-              <span role="status" className="text-xs text-muted-foreground">
-                Refreshing pod details
-              </span>
             ) : null}
           </div>
         </div>
