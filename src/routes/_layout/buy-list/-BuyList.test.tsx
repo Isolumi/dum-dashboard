@@ -131,7 +131,8 @@ describe.each([false, true])("shared Buy list compact=%s", (compact) => {
       />,
     );
     expect(screen.getByRole("button", { name: "Rename Milk" })).toBeTruthy();
-    expect(screen.getAllByRole("alert")).toHaveLength(2);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.queryByText("Could not refresh Buy list.")).toBeNull();
   });
   it("bounds the compact list only and does not truncate saved items", () => {
     const items = Array.from({ length: 20 }, (_, i) => ({

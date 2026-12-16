@@ -79,6 +79,7 @@ export default mergeConfig(
           plugins: [tsconfigPaths({ projects: ["./tsconfig.json"] }), viteReact()],
           test: {
             name: "components",
+            setupFiles: ["src/hooks/-setup.ts"],
             include: ["src/**/-*.test.tsx"],
             environment: "jsdom",
           },

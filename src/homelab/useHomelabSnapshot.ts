@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import type { Snapshot } from "@shared/homelab/contracts";
 
@@ -6,7 +6,11 @@ const REFRESH_INTERVAL_MS = 10_000;
 const STALE_AFTER_MS = 30_000;
 const REFRESH_ERROR = "Could not refresh homelab data";
 
+// Per-layout memory only. Never persist infrastructure details or live logs.
+export const HomelabCache = createContext<Map<string, Snapshot<unknown>> | null>(null);
+
 export interface HomelabSnapshotOptions {
+  view?: "overview" | "cluster" | "services" | "deployments";
   refreshKey?: string;
 }
 
@@ -35,7 +39,15 @@ export function useHomelabSnapshot<T extends Snapshot<unknown>>(
 ): HomelabSnapshotState<T | null> {
   const fetcherRef = useRef(fetcher);
   const mounted = useRef(false);
-  const [snapshot, setSnapshot] = useState<T | null>(initialData);
+  const snapshots = useContext(HomelabCache);
+  const key = options.view && [options.view, options.refreshKey].join(":");
+  const [snapshot, setSnapshot] = useState<T | null>(() => {
+    if (initialData || !key) return initialData;
+    const saved = snapshots?.get(key) as T | undefined;
+    if (!saved) return null;
+    const age = Date.now() - Date.parse(saved.observedAt);
+    return age > STALE_AFTER_MS ? { ...saved, stale: true, status: "unknown" } : saved;
+  });
   const [refreshing, setRefreshing] = useState(initialData === null);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,17 +59,30 @@ export function useHomelabSnapshot<T extends Snapshot<unknown>>(
     let cancelled = false;
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
     const controller = new AbortController();
+    let pending = false;
+    let lastRefresh = Date.now();
+    let retained = snapshot?.data != null;
+    if (key && initialData?.data && !mounted.current) snapshots?.set(key, initialData);
 
     const schedule = () => {
-      timeoutId = setTimeout(() => void refresh(), REFRESH_INTERVAL_MS);
+      if (document.visibilityState !== "hidden")
+        timeoutId = setTimeout(() => void refresh(), REFRESH_INTERVAL_MS);
     };
 
     const refresh = async () => {
-      if (cancelled) return;
+      if (cancelled || pending || document.visibilityState === "hidden") return;
+      clearTimeout(timeoutId);
+      pending = true;
       setRefreshing(true);
       try {
         const nextSnapshot = await fetcherRef.current(controller.signal);
         if (!cancelled) {
+          if (nextSnapshot.data === null && retained) {
+            setError(REFRESH_ERROR);
+            return;
+          }
+          retained = nextSnapshot.data !== null;
+          if (key && retained) snapshots?.set(key, nextSnapshot);
           setSnapshot(nextSnapshot);
           setError(null);
         }
@@ -65,11 +90,23 @@ export function useHomelabSnapshot<T extends Snapshot<unknown>>(
         if (!cancelled) setError(REFRESH_ERROR);
       } finally {
         if (!cancelled) {
+          pending = false;
+          lastRefresh = Date.now();
           setRefreshing(false);
           schedule();
         }
       }
     };
+
+    const resume = () => {
+      clearTimeout(timeoutId);
+      if (pending || document.visibilityState === "hidden") return;
+      if (!retained || Date.now() - lastRefresh >= REFRESH_INTERVAL_MS) void refresh();
+      else schedule();
+    };
+    const reconnect = () => void refresh();
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("online", reconnect);
 
     const firstRun = !mounted.current;
     mounted.current = true;
@@ -77,10 +114,12 @@ export function useHomelabSnapshot<T extends Snapshot<unknown>>(
     else void refresh();
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("online", reconnect);
       controller.abort();
       if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [options.refreshKey]);
+  }, [options.refreshKey, key, snapshots]);
 
   useEffect(() => {
     if (!snapshot) return;

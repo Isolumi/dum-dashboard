@@ -1,6 +1,11 @@
+import { useState } from "react";
+import type { Snapshot } from "@shared/homelab/contracts";
+import { HomelabCache } from "#/homelab/useHomelabSnapshot";
+import { DashboardFreshness, FreshnessIndicator } from "#/components/DashboardFreshness";
 import { Outlet, createFileRoute } from "@tanstack/react-router";
 import { NavbarClock } from "#/components/NavbarClock";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "#/components/ui/sidebar";
+import { PageLocation, QuickJump } from "#/components/QuickJump";
 import { AppSidebar } from "#/components/AppSidebar";
 
 export const Route = createFileRoute("/_layout")({
@@ -8,18 +13,37 @@ export const Route = createFileRoute("/_layout")({
 });
 
 function LayoutComponent() {
+  const [snapshots] = useState(() => new Map<string, Snapshot<unknown>>());
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
-        <header className="flex h-12 shrink-0 items-center border-b border-border px-4">
-          <SidebarTrigger />
-          <div className="ml-auto">
-            <NavbarClock />
-          </div>
-        </header>
-        <Outlet />
-      </SidebarInset>
-    </SidebarProvider>
+    <DashboardFreshness>
+      <SidebarProvider>
+        <a
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:p-3 focus:text-primary-foreground"
+          href="#page-content"
+        >
+          Skip to content
+        </a>
+        <AppSidebar />
+        <SidebarInset className="min-w-0">
+          <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-2 backdrop-blur-sm sm:gap-3 sm:px-5">
+            <SidebarTrigger className="size-10 text-muted-foreground sm:size-8" />
+            <span className="mr-1 hidden h-4 border-l sm:block" />
+            <PageLocation />
+            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-4">
+              <FreshnessIndicator />
+              <QuickJump />
+              <div className="flex items-center border-l pl-2 sm:pl-4">
+                <NavbarClock />
+              </div>
+            </div>
+          </header>
+          <HomelabCache.Provider value={snapshots}>
+            <div id="page-content" tabIndex={-1} className="min-w-0 outline-none">
+              <Outlet />
+            </div>
+          </HomelabCache.Provider>
+        </SidebarInset>
+      </SidebarProvider>
+    </DashboardFreshness>
   );
 }

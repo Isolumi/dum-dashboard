@@ -122,6 +122,7 @@ function TodoRowComponent({
   }
 
   function handleNameKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter") {
       saveName();
     } else if (e.key === "Escape") {
@@ -141,11 +142,13 @@ function TodoRowComponent({
   return (
     <div
       role="listitem"
+      data-dated={Boolean(dateLabel)}
       className={cn(
         "group min-h-[44px] items-center rounded-md transition-colors motion-reduce:transition-none hover:bg-accent",
         compact
           ? "grid grid-cols-[1rem_2.75rem_minmax(0,1fr)_auto] gap-0.5 px-1"
           : "flex gap-1 px-4",
+        "todo-item",
         todo.status === "complete" && "opacity-60",
       )}
     >
@@ -208,11 +211,20 @@ function TodoRowComponent({
         <button
           type="button"
           className={`flex min-h-11 min-w-0 flex-1 cursor-pointer items-center overflow-hidden rounded-md text-left focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${compact ? "text-sm" : "text-base"} ${todo.status === "complete" ? "text-muted-foreground line-through" : ""}`}
-          onClick={() => setIsEditingName(true)}
+          onClick={() => {
+            setNameValue(todo.name);
+            setIsEditingName(true);
+          }}
+          title={todo.name}
           disabled={isPending}
           aria-label={isPending ? `${todo.name} (saving)` : undefined}
         >
-          <span className={cn("min-w-0", compact ? "line-clamp-2 leading-5" : "truncate")}>
+          <span
+            className={cn(
+              "min-w-0",
+              compact ? "line-clamp-2 leading-5 break-words" : "break-words py-1",
+            )}
+          >
             {todo.name}
           </span>
           {isPending && (
@@ -222,7 +234,7 @@ function TodoRowComponent({
       )}
 
       {compact ? (
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="todo-compact-actions flex shrink-0 items-center gap-0.5">
           <div
             className={cn(
               "flex shrink-0 items-center justify-end gap-1 text-right",
@@ -250,7 +262,7 @@ function TodoRowComponent({
             onClick={() => onDelete(todo.id)}
             disabled={isPending}
             aria-label={`Delete "${todo.name}"`}
-            className="size-9 shrink-0 opacity-0 transition-opacity motion-reduce:transition-none hover:text-destructive group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:size-11 [@media(pointer:coarse)]:opacity-100"
+            className="todo-remove size-9 shrink-0 opacity-0 transition-opacity motion-reduce:transition-none hover:text-destructive group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:size-11 [@media(pointer:coarse)]:opacity-100"
           >
             <Trash2 />
           </Button>
@@ -259,7 +271,7 @@ function TodoRowComponent({
         <>
           <div
             className={cn(
-              "flex w-40 shrink-0 items-center justify-end gap-1 text-right",
+              "todo-full-date flex w-40 shrink-0 items-center justify-end gap-1 text-right",
               dueDateColour,
             )}
           >
@@ -282,7 +294,7 @@ function TodoRowComponent({
             onClick={() => onDelete(todo.id)}
             disabled={isPending}
             aria-label={`Delete "${todo.name}"`}
-            className="size-11 shrink-0 opacity-0 transition-opacity motion-reduce:transition-none hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100"
+            className="todo-remove size-11 shrink-0 opacity-0 transition-opacity motion-reduce:transition-none hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100"
           >
             <Trash2 />
           </Button>

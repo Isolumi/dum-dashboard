@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertCircle, Clock3, RefreshCw, Server } from "lucide-react";
+import { AlertCircle, Clock3, Server } from "lucide-react";
 
 import type { ServiceSnapshot } from "@shared/homelab/contracts";
 import { Skeleton } from "#/components/ui/skeleton";
@@ -12,7 +12,7 @@ export type ServiceSnapshotFetcher = (signal: AbortSignal) => Promise<ServiceSna
 const fetchServiceSnapshot: ServiceSnapshotFetcher = (signal) => getServiceSnapshot({ signal });
 
 export const Route = createFileRoute("/_layout/homelab/services")({
-  loader: () => getServiceSnapshot().catch(() => null),
+  loader: () => (typeof window === "undefined" ? getServiceSnapshot().catch(() => null) : null),
   pendingComponent: ServicesLoading,
   component: ServicesRoute,
 });
@@ -42,7 +42,7 @@ export function ServicesView({
   initialSnapshot: ServiceSnapshot | null;
   fetcher: ServiceSnapshotFetcher;
 }) {
-  const { snapshot, refreshing, error } = useHomelabSnapshot(fetcher, initialSnapshot);
+  const { snapshot, error } = useHomelabSnapshot(fetcher, initialSnapshot, { view: "services" });
   if (!snapshot && !error) return <ServicesLoading />;
   if (!snapshot)
     return (
@@ -84,15 +84,8 @@ export function ServicesView({
           <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
             <StatusBadge status={error ? "unknown" : snapshot.status} />
             <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              {refreshing ? (
-                <RefreshCw
-                  className="size-3.5 animate-spin motion-reduce:animate-none"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Clock3 className="size-3.5" aria-hidden="true" />
-              )}
-              {refreshing ? "Refreshing" : formatSnapshotAge(snapshot.observedAt)}
+              <Clock3 className="size-3.5" aria-hidden="true" />
+              {formatSnapshotAge(snapshot.observedAt)}
             </span>
           </div>
         </div>

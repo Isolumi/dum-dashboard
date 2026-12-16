@@ -1,3 +1,4 @@
+import { FilterField } from "#/components/FilterField";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Alert, AlertDescription } from "#/components/ui/alert";
@@ -13,7 +14,11 @@ export function TodoArchive({
   onReturnFocus?: () => void;
 }) {
   const [announcement, setAnnouncement] = useState("");
+  const [query, setQuery] = useState("");
   const completed = controller.todos.filter((todo) => todo.status === "complete");
+  const results = completed.filter((todo) =>
+    todo.name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
   if (controller.status === "loading") return <Skeleton className="h-11 w-full" />;
 
   return (
@@ -21,7 +26,7 @@ export function TodoArchive({
       <span role="status" className="sr-only">
         {announcement}
       </span>
-      {controller.loadError && (
+      {controller.status === "error" && controller.loadError && (
         <Alert variant="destructive">
           <AlertDescription className="flex items-center justify-between gap-3">
             {controller.loadError}
@@ -31,11 +36,17 @@ export function TodoArchive({
           </AlertDescription>
         </Alert>
       )}
-      {completed.length === 0 && !controller.loadError && (
+      {completed.length === 0 && controller.status === "ready" && (
         <p className="px-4 py-3 text-sm text-muted-foreground">No completed items</p>
       )}
+      {completed.length > 0 && (
+        <FilterField label="Search completed todos" value={query} onChange={setQuery} />
+      )}
+      {completed.length > 0 && !results.length && (
+        <p className="py-4 text-center text-sm text-muted-foreground">No matching todos</p>
+      )}
       <div role="list">
-        {completed.map((todo) => (
+        {results.map((todo) => (
           <div key={todo.id} role="listitem" className="flex min-h-11 items-center gap-2 px-4 py-1">
             <span className="min-w-0 flex-1 break-words text-sm text-muted-foreground">
               {todo.name}
@@ -43,6 +54,7 @@ export function TodoArchive({
             <Button
               variant="ghost"
               size="icon-sm"
+              className="[@media(pointer:coarse)]:size-11"
               aria-label={`Restore "${todo.name}"`}
               title="Restore"
               data-todo-restore="true"
@@ -71,6 +83,7 @@ export function TodoArchive({
             <Button
               variant="ghost"
               size="icon-sm"
+              className="[@media(pointer:coarse)]:size-11"
               aria-label={`Delete "${todo.name}"`}
               title="Delete"
               disabled={controller.pendingIds.has(todo.id)}

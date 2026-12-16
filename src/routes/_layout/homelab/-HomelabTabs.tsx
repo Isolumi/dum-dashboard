@@ -13,7 +13,7 @@ export function HomelabTabs() {
 
   return (
     <nav aria-label="Homelab sections" className="no-scrollbar -mx-1 overflow-x-auto px-1">
-      <div className="flex min-w-max items-center gap-1" role="list">
+      <div className="grid grid-cols-2 gap-1 sm:flex sm:items-center" role="list">
         {children.map((child) => {
           const isOverview = child.route === "/homelab";
           const isActive = isOverview
@@ -28,7 +28,7 @@ export function HomelabTabs() {
                 to={child.route as any}
                 aria-current={isActive ? "page" : undefined}
                 data-active={isActive || undefined}
-                className="flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[active]:bg-accent data-[active]:text-foreground data-[active]:hover:bg-accent data-[active]:hover:text-foreground motion-reduce:transition-none"
+                className="flex min-h-11 items-center justify-center rounded-md px-3 text-sm font-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[active]:bg-accent data-[active]:text-foreground data-[active]:hover:bg-accent data-[active]:hover:text-foreground motion-reduce:transition-none"
               >
                 {child.label}
               </Link>

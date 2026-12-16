@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Check, X, Trash2 } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Skeleton } from "#/components/ui/skeleton";
@@ -69,17 +69,42 @@ function BuyListRow({ item, controller }: { item: BuyListItem; controller: BuyLi
           {item.name}
         </button>
       )}
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label={`Delete ${item.name}`}
-        disabled={pending}
-        className="size-8 shrink-0 text-muted-foreground hover:text-destructive focus-visible:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-100"
-        onClick={() => void controller.remove(item.id)}
-      >
-        <Trash2 className="size-3.5" />
-      </Button>
+      {editing ? (
+        <>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Save item name"
+            disabled={pending || !draft.trim()}
+            onClick={() => void save()}
+          >
+            <Check />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Cancel rename"
+            disabled={pending}
+            onClick={close}
+          >
+            <X />
+          </Button>
+        </>
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={`Delete ${item.name}`}
+          disabled={pending}
+          className="size-8 [@media(pointer:coarse)]:size-11 shrink-0 text-muted-foreground hover:text-destructive focus-visible:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-100"
+          onClick={() => void controller.remove(item.id)}
+        >
+          <Trash2 className="size-3.5" />
+        </Button>
+      )}
     </li>
   );
 }
@@ -93,10 +118,12 @@ export function BuyList({
 }) {
   const [draft, setDraft] = useState("");
   const [adding, setAdding] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   const addingRef = useRef(false);
   const add = async () => {
     const name = draft.trim();
     if (!name || addingRef.current || controller.status !== "ready") return;
+    input.current?.focus();
     addingRef.current = true;
     setAdding(true);
     try {
@@ -114,7 +141,7 @@ export function BuyList({
           <Skeleton className="h-8 w-full motion-reduce:animate-none" />
         </div>
       ) : null}
-      {controller.loadError ? (
+      {controller.status === "error" && controller.loadError ? (
         <div role="alert" className="text-sm text-destructive">
           <p>{controller.loadError}</p>
           <Button
@@ -148,15 +175,21 @@ export function BuyList({
         }}
       >
         <Input
+          ref={input}
           aria-label="Item to buy"
           placeholder="Item to buy"
           maxLength={300}
           value={draft}
-          disabled={adding || controller.status !== "ready"}
+          readOnly={adding}
+          disabled={controller.status !== "ready"}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <Button type="submit" disabled={adding || !draft.trim() || controller.status !== "ready"}>
-          Add
+        <Button
+          type="submit"
+          aria-label="Add"
+          disabled={adding || !draft.trim() || controller.status !== "ready"}
+        >
+          {adding ? "Adding…" : "Add"}
         </Button>
       </form>
       {controller.mutationError ? (

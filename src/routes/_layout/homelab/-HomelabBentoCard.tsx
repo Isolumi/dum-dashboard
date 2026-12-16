@@ -101,6 +101,7 @@ function LiveHomelabCard({ initialSnapshot }: { initialSnapshot: OverviewSnapsho
   const { snapshot, refreshing, error } = useHomelabSnapshot(
     (signal) => getHomelabOverview({ signal }),
     initialSnapshot,
+    { view: "overview" },
   );
   if (!snapshot) return refreshing && !error ? <LoadingHomelabCard /> : <UnavailableHomelabCard />;
 
@@ -144,13 +145,7 @@ function LiveHomelabCard({ initialSnapshot }: { initialSnapshot: OverviewSnapsho
           </time>
         </span>
         <span aria-live="polite">
-          {error
-            ? "Refresh delayed"
-            : snapshot.stale
-              ? "Stale snapshot"
-              : refreshing
-                ? "Refreshing"
-                : "Live"}
+          {error ? "Refresh delayed" : snapshot.stale ? "Stale snapshot" : "Live"}
         </span>
       </div>
     </CardFrame>

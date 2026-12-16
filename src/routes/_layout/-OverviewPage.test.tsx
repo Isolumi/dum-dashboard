@@ -61,7 +61,7 @@ const { tools } = await import("#/tools/registry");
 const { Route } = await import("./index");
 
 async function renderInsideLayout(content: ReactNode) {
-  const rootRoute = createRootRoute({ component: () => <main>{content}</main> });
+  const rootRoute = createRootRoute({ component: () => <div>{content}</div> });
   const routes = ["todos", "cameras", "calendar", "buy-list", "jobs", "homelab"].map((path) =>
     createRoute({ getParentRoute: () => rootRoute, path }),
   );

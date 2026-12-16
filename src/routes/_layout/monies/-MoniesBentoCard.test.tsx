@@ -87,6 +87,26 @@ afterEach(() => {
 });
 
 describe("MoniesBentoCard", () => {
+  it("retains the last matching balance and entries through failure, then recovers", async () => {
+    vi.useFakeTimers();
+    vi.mocked(getMoniesExpenses).mockResolvedValueOnce(makePage([makeExpense(1)]));
+    vi.mocked(getMoniesSummary)
+      .mockResolvedValueOnce(owedSummary)
+      .mockRejectedValueOnce(new Error("offline"));
+    const card = render(<MoniesBentoCard tool={mockTool} data={null} />);
+    await act(async () => Promise.resolve());
+    card.unmount();
+    render(<MoniesBentoCard tool={mockTool} data={null} />);
+    expect(screen.getByText("Expense 1")).toBeTruthy();
+    await act(async () => Promise.resolve());
+    expect(screen.getByText("Expense 1")).toBeTruthy();
+    expect(screen.queryByText("Could not load entries.")).toBeNull();
+    expect(screen.queryByText("Settled up")).toBeNull();
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByText("Settled up")).toBeTruthy();
+    expect(screen.queryByText("Expense 1")).toBeNull();
+  });
+
   it("shows a compact balance and no more than three owed-only active entries", async () => {
     const longItem = "A long grocery item that must wrap cleanly inside the compact card";
     vi.mocked(getMoniesExpenses).mockResolvedValue(
@@ -193,9 +213,8 @@ describe("MoniesBentoCard", () => {
 
     visibility.mockReturnValue("visible");
     act(() => document.dispatchEvent(new Event("visibilitychange")));
+    // Catch up immediately on return, then resume the normal cadence.
     await act(async () => vi.advanceTimersByTimeAsync(9_999));
-    expect(getMoniesExpenses).toHaveBeenCalledTimes(2);
-    await act(async () => vi.advanceTimersByTimeAsync(1));
     expect(getMoniesExpenses).toHaveBeenCalledTimes(3);
     expect(getMoniesSummary).toHaveBeenCalledTimes(3);
   });

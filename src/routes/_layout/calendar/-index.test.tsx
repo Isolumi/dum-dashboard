@@ -183,3 +183,21 @@ describe("CalendarPage", () => {
     expect(screen.queryByText("Stale August event")).toBeNull();
   });
 });
+
+it("lists the whole remaining month, including events after the first five, and resets to today", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 7, 20, 12));
+  const events = Array.from({ length: 7 }, (_, i) =>
+    makeEvent(String(i), "Appointment " + i, "2026-08-21T11:00:00"),
+  );
+  vi.mocked(getCalendarEvents).mockResolvedValue({ status: "ready", events });
+  render(<CalendarPage />);
+  await act(async () => Promise.resolve());
+  expect(screen.getByText("Appointment 6")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+  await act(async () => Promise.resolve());
+  expect(screen.getByText(/From .*September 1/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Today" }));
+  await act(async () => Promise.resolve());
+  expect(screen.getByText(/From .*August 20/)).toBeTruthy();
+});

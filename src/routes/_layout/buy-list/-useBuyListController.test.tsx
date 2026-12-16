@@ -51,6 +51,24 @@ async function ready() {
   return hook;
 }
 describe("Buy list controller", () => {
+  it("keeps only confirmed rows when leaving during an optimistic edit", async () => {
+    const page = await ready();
+    const write = deferred<BuyListItem>();
+    mocks.rename.mockReturnValueOnce(write.promise);
+    act(() => {
+      void page.result.current.rename(older.id, "Temporary");
+    });
+    expect(page.result.current.items[1]?.name).toBe("Temporary");
+    page.unmount();
+    mocks.get.mockRejectedValueOnce(new Error("offline"));
+    const card = renderHook(() => useBuyListController());
+    expect(card.result.current.items).toEqual([newer, older]);
+    await waitFor(() => expect(card.result.current.loadError).toBeTruthy());
+    expect(card.result.current.status).toBe("ready");
+    await act(async () => write.reject(new Error("offline")));
+    expect(card.result.current.items).toEqual([newer, older]);
+  });
+
   it.each([
     { format: "UTC", later: "2026-09-17T12:00:00.000900Z", earlier: "2026-09-17T12:00:00.000100Z" },
     {

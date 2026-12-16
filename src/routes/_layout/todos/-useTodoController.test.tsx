@@ -68,6 +68,23 @@ afterEach(() => {
 });
 
 describe("useTodoController", () => {
+  it("keeps a completed todo in the archive across navigation and a failed refresh", async () => {
+    const completed = makeTodo({ status: "complete" });
+    vi.mocked(getTodos)
+      .mockResolvedValueOnce([highTodo])
+      .mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(updateTodo).mockResolvedValueOnce(completed);
+    const card = renderHook(() => useTodoController());
+    await waitFor(() => expect(card.result.current.status).toBe("ready"));
+    await act(async () => card.result.current.update({ id: highTodo.id, status: "complete" }));
+    card.unmount();
+    const page = renderHook(() => useTodoController());
+    expect(page.result.current.todos).toEqual([completed]);
+    await waitFor(() => expect(page.result.current.loadError).toBeTruthy());
+    expect(page.result.current.status).toBe("ready");
+    expect(page.result.current.todos).toEqual([completed]);
+  });
+
   it.each([false, true])(
     "preserves a manual Today drop across the time boundary (queued: %s)",
     async (queued) => {
@@ -1296,7 +1313,7 @@ describe("useTodoController", () => {
     expect(result.current.todos).toEqual([savedTodo]);
   });
 
-  it("ignores an older polling response that resolves after a newer response", async () => {
+  it("ignores an older initial response that resolves after a newer poll", async () => {
     vi.useRealTimers();
     vi.useFakeTimers();
     const olderPoll = deferred<Todo[]>();
@@ -1305,10 +1322,11 @@ describe("useTodoController", () => {
     vi.mocked(getTodos)
       .mockReturnValueOnce(olderPoll.promise)
       .mockReturnValueOnce(newerPoll.promise);
-    const { result } = renderHook(() => useTodoController([highTodo]));
+    const { result } = renderHook(() => useTodoController());
 
     await act(async () => vi.advanceTimersByTimeAsync(3_000));
-    await act(async () => vi.advanceTimersByTimeAsync(3_000));
+    await act(async () => vi.advanceTimersByTimeAsync(6_000));
+    expect(getTodos).toHaveBeenCalledTimes(2);
     await act(async () => newerPoll.resolve([newerTodo]));
     expect(result.current.todos).toEqual([newerTodo]);
 
