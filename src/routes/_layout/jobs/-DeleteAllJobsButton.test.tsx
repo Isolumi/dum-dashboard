@@ -61,3 +61,15 @@ describe("DeleteAllJobsButton", () => {
     );
   });
 });
+
+it("cannot confirm a different job count after a background refresh", async () => {
+  const remove = vi.fn();
+  const { rerender } = render(<DeleteAllJobsButton count={2} onDelete={remove} />);
+  fireEvent.click(screen.getByRole("button", { name: "Delete all" }));
+  const dialog = await screen.findByRole("dialog");
+  rerender(<DeleteAllJobsButton count={3} onDelete={remove} />);
+  const confirm = within(dialog).getByRole("button", { name: "Delete all" });
+  expect((confirm as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(confirm);
+  expect(remove).not.toHaveBeenCalled();
+});

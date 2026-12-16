@@ -1,3 +1,4 @@
+import { retryVisibleEvent } from "#/hooks/usePollingRefresh";
 import { ClockAlert } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "./ui/popover";
@@ -40,6 +41,12 @@ export function useDelayedSource(name: string, time: number | null, failed: bool
 }
 
 export function FreshnessIndicator() {
+  const [retrying, setRetrying] = useState(false);
+  useEffect(() => {
+    if (!retrying) return;
+    const timer = setTimeout(() => setRetrying(false), 1500);
+    return () => clearTimeout(timer);
+  }, [retrying]);
   const sources = Object.entries(useContext(Delays));
   if (!sources.length) return null;
   return (
@@ -69,6 +76,17 @@ export function FreshnessIndicator() {
           </div>
         ))}
         <p className="text-muted-foreground">Updates will retry automatically.</p>
+        <button
+          type="button"
+          className="min-h-9 rounded-md bg-accent font-medium hover:text-primary disabled:opacity-70"
+          disabled={retrying}
+          onClick={() => {
+            setRetrying(true);
+            window.dispatchEvent(new Event(retryVisibleEvent));
+          }}
+        >
+          {retrying ? "Retry requested" : "Retry now"}
+        </button>
       </PopoverContent>
     </Popover>
   );

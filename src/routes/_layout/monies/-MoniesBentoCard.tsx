@@ -1,3 +1,4 @@
+import { WalletCards, ChevronRight } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLastGood } from "#/hooks/useLastGood";
@@ -69,6 +70,12 @@ export function MoniesBentoCard({ tool: _tool, data: _data }: { tool: ToolEntry;
       className="block rounded-lg border border-border bg-card transition-colors duration-150 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
     >
       <div className="p-4">
+        <div className="mb-4 flex items-center gap-2 text-sm font-semibold">
+          <WalletCards className="size-4 text-primary" aria-hidden />
+          Monies
+          <span className="ml-auto text-xs font-normal text-muted-foreground">CAD</span>
+          <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
+        </div>
         {status === "loading" ? (
           <div role="status" aria-label="Loading Monies entries" className="flex flex-col gap-2">
             <span className="sr-only">Loading Monies entries</span>
@@ -85,7 +92,9 @@ export function MoniesBentoCard({ tool: _tool, data: _data }: { tool: ToolEntry;
           <p className="text-xs text-muted-foreground">Could not load entries.</p>
         ) : null}
 
-        {status === "ready" && summary ? <OwedSummary summary={summary} className="mb-3" /> : null}
+        {status === "ready" && summary ? (
+          <OwedSummary summary={summary} className="mb-3 border-b pb-3" />
+        ) : null}
 
         {status === "ready" && expenses.length === 0 ? (
           <p className="text-xs text-muted-foreground">No active entries.</p>

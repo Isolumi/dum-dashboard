@@ -463,7 +463,7 @@ describe("TodoRow", () => {
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
-  it("clamps compact names to two lines without changing the full-page name", () => {
+  it("clamps compact names to two lines and wraps the full-page name", () => {
     renderTodoRow({ compact: true });
 
     const compactName = screen.getByRole("button", { name: "Deploy app" }).querySelector("span");
@@ -475,7 +475,8 @@ describe("TodoRow", () => {
     renderTodoRow();
 
     const fullName = screen.getByRole("button", { name: "Deploy app" }).querySelector("span");
-    expect(fullName?.className).toContain("truncate");
+    expect(fullName?.className).toContain("break-words");
+    expect(fullName?.className).not.toContain("truncate");
     expect(fullName?.className).not.toContain("line-clamp-2");
   });
 

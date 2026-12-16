@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 
+export const retryVisibleEvent = "dumq:retry-visible";
+
 type PollingRefreshOptions = {
   skipWhilePending?: boolean;
 };
@@ -47,10 +49,12 @@ export function usePollingRefresh(
     resume();
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("online", reconnect);
+    window.addEventListener(retryVisibleEvent, reconnect);
     return () => {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("online", reconnect);
+      window.removeEventListener(retryVisibleEvent, reconnect);
     };
   }, [intervalMs, skipWhilePending]);
 }

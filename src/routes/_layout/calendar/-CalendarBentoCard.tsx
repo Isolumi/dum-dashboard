@@ -1,3 +1,4 @@
+import { CalendarDays, ChevronRight } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 
 import { Skeleton } from "#/components/ui/skeleton";
@@ -20,9 +21,11 @@ export function CalendarBentoCard({
     <section aria-label="Calendar" className="rounded-lg border border-border bg-card p-4">
       <Link
         to="/calendar"
-        className="mb-3 inline-flex rounded-sm text-sm font-semibold text-foreground outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+        className="mb-3 flex min-h-7 items-center gap-2 rounded-sm text-sm font-semibold text-foreground outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
       >
+        <CalendarDays aria-hidden className="size-4 text-primary" />
         Calendar
+        <ChevronRight aria-hidden className="ml-auto size-4 text-muted-foreground" />
       </Link>
       <div>
         {status === "loading" && (
@@ -58,24 +61,26 @@ export function CalendarBentoCard({
             tabIndex={0}
             className="flex max-h-56 flex-col gap-1 overflow-y-auto pr-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {groupEventsByDay(events).flatMap((group) =>
-              group.events.map((event) => (
-                <div
-                  key={event.id}
-                  className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5 border-b border-border/40 py-1.5 last:border-0"
-                >
-                  <span className="min-w-0 truncate text-xs text-muted-foreground">
-                    {formatCalendarDateLabel(group.isoDate)}
-                  </span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {formatEventTime(event)}
-                  </span>
-                  <span className="col-span-2 min-w-0 truncate text-sm text-foreground">
-                    {event.summary}
-                  </span>
-                </div>
-              )),
-            )}
+            {groupEventsByDay(events).map((group) => (
+              <div key={group.isoDate}>
+                <p className="sticky top-0 mb-1 bg-card py-1 text-xs font-medium text-muted-foreground">
+                  {formatCalendarDateLabel(group.isoDate)}
+                </p>
+                {group.events.map((event) => (
+                  <div
+                    key={event.id}
+                    className="mb-2 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 border-l-2 border-chart-1/75 py-0.5 pl-3"
+                  >
+                    <span className="min-w-0 text-sm break-words text-foreground">
+                      {event.summary || "Untitled event"}
+                    </span>
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {formatEventTime(event)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ))}
           </div>
         )}
       </div>

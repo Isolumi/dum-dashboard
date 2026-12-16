@@ -21,7 +21,7 @@ export function DeleteAllJobsButton({
   const pending = useRef(false);
 
   async function confirmDelete() {
-    if (pending.current) return;
+    if (pending.current || disabled || count !== confirmedCount) return;
     pending.current = true;
     setDeleting(true);
     setFailed(false);
@@ -73,6 +73,11 @@ export function DeleteAllJobsButton({
               Delete all {confirmedCount} saved {confirmedCount === 1 ? "job" : "jobs"}. You cannot
               undo this.
             </p>
+            {!deleting && (count !== confirmedCount || disabled) && (
+              <p className="text-sm text-health-warning" role="alert">
+                The list changed or could not refresh. Close this dialog and check the list again.
+              </p>
+            )}
             {failed ? (
               <p role="alert" className="text-sm text-destructive">
                 Could not delete saved jobs. Try again.
@@ -93,7 +98,7 @@ export function DeleteAllJobsButton({
               type="button"
               variant="destructive"
               className="min-h-11 px-4"
-              disabled={deleting}
+              disabled={deleting || disabled || count !== confirmedCount}
               onClick={() => void confirmDelete()}
             >
               {deleting ? "Deleting…" : "Delete all"}

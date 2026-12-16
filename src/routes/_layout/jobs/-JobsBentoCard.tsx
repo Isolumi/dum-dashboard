@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Trash2 } from "lucide-react";
+import { BriefcaseBusiness, Trash2 } from "lucide-react";
 
 import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
@@ -30,9 +30,9 @@ export function JobsBentoCard({ tool: _tool, data: _data }: { tool: ToolEntry; d
       <div className="flex items-center justify-between gap-2">
         <Link
           to="/jobs"
-          className="inline-flex items-baseline gap-1.5 rounded-sm text-sm font-semibold text-foreground outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex items-center gap-2 rounded-sm text-sm font-semibold text-foreground outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Jobs{" "}
+          <BriefcaseBusiness aria-hidden className="size-4 text-primary" /> Jobs{" "}
           {status === "ready" ? (
             <span className="text-xs font-normal text-muted-foreground tabular-nums">
               ({savedJobs.length})

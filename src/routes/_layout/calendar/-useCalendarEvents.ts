@@ -82,5 +82,5 @@ export function useCalendarEvents(month?: Date) {
   }, [cache, load]);
   usePollingRefresh(load, 10_000, { skipWhilePending: true });
 
-  return { events, status, setStatus };
+  return { events, status, setStatus, retry: load };
 }

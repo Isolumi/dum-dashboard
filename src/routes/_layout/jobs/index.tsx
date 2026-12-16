@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { FilterField } from "#/components/FilterField";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
@@ -25,17 +27,33 @@ function JobsLoading() {
 
 export function JobsPage() {
   const controller = useJobsController();
+  const [query, setQuery] = useState("");
+  const [order, setOrder] = useState("recent");
+  const terms = query.trim().toLowerCase().split(/\s+/);
+  const visible = controller.jobs.filter((job) =>
+    terms.every((term) => (job.company + " " + job.title).toLowerCase().includes(term)),
+  );
+  if (order === "company")
+    visible.sort((a, b) => a.company.localeCompare(b.company) || a.title.localeCompare(b.title));
+  if (order === "oldest") visible.reverse();
+  const filtered = Boolean(query.trim());
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Jobs</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Saved job links.</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {controller.status === "ready"
+              ? filtered
+                ? visible.length + " of " + controller.jobs.length + " jobs"
+                : controller.jobs.length + " saved"
+              : "Saved job links."}
+          </p>
         </div>
         <div className="flex items-center gap-0.5">
           <OpenAllJobsButton
-            jobs={controller.jobs}
+            jobs={visible}
             disabled={
               !controller.verified ||
               controller.status !== "ready" ||
@@ -51,6 +69,7 @@ export function JobsPage() {
               controller.status !== "ready" ||
               controller.loadError !== null ||
               controller.clearing ||
+              filtered ||
               controller.pendingIds.size > 0
             }
           />
@@ -91,11 +110,33 @@ export function JobsPage() {
       ) : null}
 
       {controller.status === "ready" && controller.jobs.length > 0 ? (
-        <ul className="space-y-3" aria-label="Saved jobs">
-          {controller.jobs.map((job) => (
-            <JobRow key={job.id} job={job} onDelete={controller.remove} />
-          ))}
-        </ul>
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterField label="Search title or company" value={query} onChange={setQuery} />
+            <select
+              aria-label="Sort saved jobs"
+              value={order}
+              onChange={(e) => setOrder(e.target.value)}
+              className="h-10 rounded-lg border border-input bg-card px-2 text-sm"
+            >
+              <option value="recent">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="company">Company</option>
+            </select>
+          </div>
+          {filtered && (
+            <p role="status" className="-mt-3 text-xs text-muted-foreground">
+              {visible.length
+                ? "Open all uses matching jobs only. Clear search to enable Delete all."
+                : "No matching jobs. Try another title or company."}
+            </p>
+          )}
+          <ul className="space-y-3" aria-label="Saved jobs">
+            {visible.map((job) => (
+              <JobRow key={job.id} job={job} onDelete={controller.remove} />
+            ))}
+          </ul>
+        </>
       ) : null}
     </main>
   );

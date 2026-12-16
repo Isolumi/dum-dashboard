@@ -1,3 +1,4 @@
+import { CalendarCheck, SignalHigh, SignalLow } from "lucide-react";
 import { memo, useMemo, useEffect } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -124,6 +125,8 @@ function PrioritySectionComponent({
   isDragDisabled,
   animateRemoval = true,
 }: PrioritySectionProps) {
+  const SectionIcon =
+    priority === "today" ? CalendarCheck : priority === "high" ? SignalHigh : SignalLow;
   const reducedMotion = useReducedMotion();
   const todoIds = useMemo(() => todos.map((t) => t.id), [todos]);
   const hasPendingTodo = todos.some((todo) => isPending?.(todo.id));
@@ -145,30 +148,41 @@ function PrioritySectionComponent({
           compact ? "gap-1 pr-2 pl-5 pt-2 pb-0.5" : "gap-2 px-4 pt-4 pb-1",
         )}
       >
+        <SectionIcon
+          aria-hidden
+          className={cn(
+            "mr-1 size-4",
+            priority === "today"
+              ? "text-primary"
+              : priority === "high"
+                ? "text-health-warning"
+                : "text-chart-1",
+          )}
+        />
         <span
           className={cn(
-            "font-medium uppercase tracking-wider",
-            compact ? "text-xs" : "text-sm",
+            "font-semibold",
+            compact ? "text-[13px]" : "text-sm",
             SECTION_LABEL_STYLES[priority],
           )}
         >
           {label}
         </span>
-        <span className="text-xs text-muted-foreground">({todos.length})</span>
+        <span className="ml-1 text-xs tabular-nums text-muted-foreground">({todos.length})</span>
       </div>
 
       {/* Todo rows */}
       <SortableContext items={todoIds} strategy={verticalListSortingStrategy}>
         <LazyMotion features={domAnimation}>
-          <div role="list" className="relative min-h-11">
+          <div role="list" className={cn("relative", compact ? "min-h-8" : "min-h-11")}>
             {todos.length === 0 && (
               <m.p
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: reducedMotion ? 0 : 0.1, delay: reducedMotion ? 0 : 0.18 }}
                 className={cn(
-                  "absolute inset-0 flex min-h-11 items-center text-sm text-muted-foreground",
-                  compact ? "px-5" : "px-4",
+                  "absolute inset-0 flex items-center text-sm text-muted-foreground",
+                  compact ? "pl-11 text-xs" : "px-4",
                 )}
               >
                 No items

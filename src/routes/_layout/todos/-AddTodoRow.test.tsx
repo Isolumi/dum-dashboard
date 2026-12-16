@@ -270,3 +270,19 @@ describe("AddTodoRow (compact state)", () => {
     expect(addButton.className).not.toContain("col-span");
   });
 });
+
+it("keeps focus for rapid entry, ignores composition, and offers a pointer cancel", () => {
+  const onCreate = vi.fn();
+  render(<AddTodoRow onCreate={onCreate} />);
+  fireEvent.click(screen.getByRole("button", { name: "Add a new todo" }));
+  const input = screen.getByRole("textbox", { name: "New todo name" });
+  fireEvent.change(input, { target: { value: "Book a visit" } });
+  fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+  expect(onCreate).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+  expect(onCreate).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).toBe(input);
+  expect((input as HTMLInputElement).value).toBe("");
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
