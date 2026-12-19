@@ -91,3 +91,9 @@ GitOps bootstrap, verification, security checks, and rollback commands.
 - `k8s/overlays/dumachine/` — dumachine configuration, HTTPS, and network policy.
 - `k8s/argocd/` — Argo CD Applications and Prometheus values.
 - `k8s/bootstrap/` — explicitly applied cluster-level security bootstrap.
+
+### Personal spending
+
+The Spending card and /spending share a per-tab snapshot. The dashboard server requests a monthly projection from the self-hosted personal ledger. This is separate from the shared Monies balance and does not use its credentials. Only the server can call the ledger with the dedicated read-only bearer token.
+
+Provision the same random 32-byte token in the dumq-spending Secret (key token) in both namespaces, then roll out both workloads. The dashboard maps this to DUMQ_SPENDING_TOKEN. Leaving it unset disables the spending feed without preventing dashboard startup. Never use a tool or database credential here.

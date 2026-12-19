@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { tools } from "#/tools/registry";
 
 const SIDE_TOOL_RANK: Record<string, number> = {
+  spending: -1,
   monies: 0,
   jobs: 1,
   homelab: 2,
@@ -48,7 +49,7 @@ function OverviewPage() {
           </div>
         )}
         {sideTools.length > 0 && (
-          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 @[62rem]:gap-5">
+          <div className="contents min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 @[48rem]:grid @[62rem]:gap-5">
             {sideTools.map((tool) => (
               <tool.BentoCard key={tool.id} tool={tool} data={toolData[tool.id]} />
             ))}

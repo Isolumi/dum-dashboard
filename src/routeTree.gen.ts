@@ -14,6 +14,7 @@ import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
 import { Route as LayoutDevColoursRouteImport } from './routes/_layout/dev-colours'
 import { Route as LayoutHomelabRouteRouteImport } from './routes/_layout/homelab/route'
 import { Route as LayoutTodosIndexRouteImport } from './routes/_layout/todos/index'
+import { Route as LayoutSpendingIndexRouteImport } from './routes/_layout/spending/index'
 import { Route as LayoutMoniesIndexRouteImport } from './routes/_layout/monies/index'
 import { Route as LayoutJobsIndexRouteImport } from './routes/_layout/jobs/index'
 import { Route as LayoutHomelabIndexRouteImport } from './routes/_layout/homelab/index'
@@ -53,6 +54,11 @@ const LayoutHomelabRouteRoute = LayoutHomelabRouteRouteImport.update({
 const LayoutTodosIndexRoute = LayoutTodosIndexRouteImport.update({
   id: '/todos/',
   path: '/todos/',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutSpendingIndexRoute = LayoutSpendingIndexRouteImport.update({
+  id: '/spending/',
+  path: '/spending/',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutMoniesIndexRoute = LayoutMoniesIndexRouteImport.update({
@@ -155,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/homelab/': typeof LayoutHomelabIndexRoute
   '/jobs/': typeof LayoutJobsIndexRoute
   '/monies/': typeof LayoutMoniesIndexRoute
+  '/spending/': typeof LayoutSpendingIndexRoute
   '/todos/': typeof LayoutTodosIndexRoute
   '/api/tools/todos/$id': typeof ApiToolsTodosIdRouteWithChildren
   '/api/homelab/logs/$namespace/$pod': typeof ApiHomelabLogsNamespacePodRoute
@@ -176,6 +183,7 @@ export interface FileRoutesByTo {
   '/homelab': typeof LayoutHomelabIndexRoute
   '/jobs': typeof LayoutJobsIndexRoute
   '/monies': typeof LayoutMoniesIndexRoute
+  '/spending': typeof LayoutSpendingIndexRoute
   '/todos': typeof LayoutTodosIndexRoute
   '/api/tools/todos/$id': typeof ApiToolsTodosIdRouteWithChildren
   '/api/homelab/logs/$namespace/$pod': typeof ApiHomelabLogsNamespacePodRoute
@@ -200,6 +208,7 @@ export interface FileRoutesById {
   '/_layout/homelab/': typeof LayoutHomelabIndexRoute
   '/_layout/jobs/': typeof LayoutJobsIndexRoute
   '/_layout/monies/': typeof LayoutMoniesIndexRoute
+  '/_layout/spending/': typeof LayoutSpendingIndexRoute
   '/_layout/todos/': typeof LayoutTodosIndexRoute
   '/api/tools/todos/$id': typeof ApiToolsTodosIdRouteWithChildren
   '/api/homelab/logs/$namespace/$pod': typeof ApiHomelabLogsNamespacePodRoute
@@ -224,6 +233,7 @@ export interface FileRouteTypes {
     | '/homelab/'
     | '/jobs/'
     | '/monies/'
+    | '/spending/'
     | '/todos/'
     | '/api/tools/todos/$id'
     | '/api/homelab/logs/$namespace/$pod'
@@ -245,6 +255,7 @@ export interface FileRouteTypes {
     | '/homelab'
     | '/jobs'
     | '/monies'
+    | '/spending'
     | '/todos'
     | '/api/tools/todos/$id'
     | '/api/homelab/logs/$namespace/$pod'
@@ -268,6 +279,7 @@ export interface FileRouteTypes {
     | '/_layout/homelab/'
     | '/_layout/jobs/'
     | '/_layout/monies/'
+    | '/_layout/spending/'
     | '/_layout/todos/'
     | '/api/tools/todos/$id'
     | '/api/homelab/logs/$namespace/$pod'
@@ -318,6 +330,13 @@ declare module '@tanstack/react-router' {
       path: '/todos'
       fullPath: '/todos/'
       preLoaderRoute: typeof LayoutTodosIndexRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/spending/': {
+      id: '/_layout/spending/'
+      path: '/spending'
+      fullPath: '/spending/'
+      preLoaderRoute: typeof LayoutSpendingIndexRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/monies/': {
@@ -461,6 +480,7 @@ interface LayoutRouteChildren {
   LayoutCamerasIndexRoute: typeof LayoutCamerasIndexRoute
   LayoutJobsIndexRoute: typeof LayoutJobsIndexRoute
   LayoutMoniesIndexRoute: typeof LayoutMoniesIndexRoute
+  LayoutSpendingIndexRoute: typeof LayoutSpendingIndexRoute
   LayoutTodosIndexRoute: typeof LayoutTodosIndexRoute
 }
 
@@ -473,6 +493,7 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutCamerasIndexRoute: LayoutCamerasIndexRoute,
   LayoutJobsIndexRoute: LayoutJobsIndexRoute,
   LayoutMoniesIndexRoute: LayoutMoniesIndexRoute,
+  LayoutSpendingIndexRoute: LayoutSpendingIndexRoute,
   LayoutTodosIndexRoute: LayoutTodosIndexRoute,
 }
 

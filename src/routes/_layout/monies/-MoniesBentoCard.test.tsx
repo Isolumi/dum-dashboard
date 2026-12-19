@@ -304,7 +304,7 @@ describe("MoniesBentoCard", () => {
 });
 
 describe("Monies tool registration", () => {
-  it("retains Monies before Jobs after the new Buy list registry entry", () => {
+  it("keeps Monies and Spending together between Buy list and Jobs", () => {
     const calendarIndex = tools.findIndex((tool) => tool.id === "calendar");
     const moniesIndex = tools.findIndex((tool) => tool.id === "monies");
     const jobsIndex = tools.findIndex((tool) => tool.id === "jobs");
@@ -314,7 +314,8 @@ describe("Monies tool registration", () => {
     const buyListIndex = tools.findIndex((tool) => tool.id === "buy-list");
     expect(buyListIndex).toBe(calendarIndex + 1);
     expect(moniesIndex).toBe(buyListIndex + 1);
-    expect(jobsIndex).toBe(moniesIndex + 1);
+    expect(tools[moniesIndex + 1].id).toBe("spending");
+    expect(jobsIndex).toBe(moniesIndex + 2);
     expect(homelabIndex).toBe(jobsIndex + 1);
     expect(monies).toMatchObject({
       label: "Monies",
