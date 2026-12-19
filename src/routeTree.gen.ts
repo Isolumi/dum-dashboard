@@ -23,6 +23,7 @@ import { Route as LayoutBuyListIndexRouteImport } from './routes/_layout/buy-lis
 import { Route as CalendarOauthCallbackRouteImport } from './routes/calendar/oauth/callback'
 import { Route as ApiToolsTodosRouteImport } from './routes/api/tools/todos'
 import { Route as ApiToolsJobsRouteImport } from './routes/api/tools/jobs'
+import { Route as ApiHomelabCodexRouteImport } from './routes/api/homelab/codex'
 import { Route as LayoutHomelabServicesRouteImport } from './routes/_layout/homelab/services'
 import { Route as LayoutHomelabDeploymentsRouteImport } from './routes/_layout/homelab/deployments'
 import { Route as LayoutHomelabClusterRouteImport } from './routes/_layout/homelab/cluster'
@@ -99,6 +100,11 @@ const ApiToolsJobsRoute = ApiToolsJobsRouteImport.update({
   path: '/api/tools/jobs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHomelabCodexRoute = ApiHomelabCodexRouteImport.update({
+  id: '/api/homelab/codex',
+  path: '/api/homelab/codex',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LayoutHomelabServicesRoute = LayoutHomelabServicesRouteImport.update({
   id: '/services',
   path: '/services',
@@ -139,6 +145,7 @@ export interface FileRoutesByFullPath {
   '/homelab/cluster': typeof LayoutHomelabClusterRoute
   '/homelab/deployments': typeof LayoutHomelabDeploymentsRoute
   '/homelab/services': typeof LayoutHomelabServicesRoute
+  '/api/homelab/codex': typeof ApiHomelabCodexRoute
   '/api/tools/jobs': typeof ApiToolsJobsRoute
   '/api/tools/todos': typeof ApiToolsTodosRouteWithChildren
   '/calendar/oauth/callback': typeof CalendarOauthCallbackRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByTo {
   '/homelab/cluster': typeof LayoutHomelabClusterRoute
   '/homelab/deployments': typeof LayoutHomelabDeploymentsRoute
   '/homelab/services': typeof LayoutHomelabServicesRoute
+  '/api/homelab/codex': typeof ApiHomelabCodexRoute
   '/api/tools/jobs': typeof ApiToolsJobsRoute
   '/api/tools/todos': typeof ApiToolsTodosRouteWithChildren
   '/calendar/oauth/callback': typeof CalendarOauthCallbackRoute
@@ -182,6 +190,7 @@ export interface FileRoutesById {
   '/_layout/homelab/cluster': typeof LayoutHomelabClusterRoute
   '/_layout/homelab/deployments': typeof LayoutHomelabDeploymentsRoute
   '/_layout/homelab/services': typeof LayoutHomelabServicesRoute
+  '/api/homelab/codex': typeof ApiHomelabCodexRoute
   '/api/tools/jobs': typeof ApiToolsJobsRoute
   '/api/tools/todos': typeof ApiToolsTodosRouteWithChildren
   '/calendar/oauth/callback': typeof CalendarOauthCallbackRoute
@@ -205,6 +214,7 @@ export interface FileRouteTypes {
     | '/homelab/cluster'
     | '/homelab/deployments'
     | '/homelab/services'
+    | '/api/homelab/codex'
     | '/api/tools/jobs'
     | '/api/tools/todos'
     | '/calendar/oauth/callback'
@@ -225,6 +235,7 @@ export interface FileRouteTypes {
     | '/homelab/cluster'
     | '/homelab/deployments'
     | '/homelab/services'
+    | '/api/homelab/codex'
     | '/api/tools/jobs'
     | '/api/tools/todos'
     | '/calendar/oauth/callback'
@@ -247,6 +258,7 @@ export interface FileRouteTypes {
     | '/_layout/homelab/cluster'
     | '/_layout/homelab/deployments'
     | '/_layout/homelab/services'
+    | '/api/homelab/codex'
     | '/api/tools/jobs'
     | '/api/tools/todos'
     | '/calendar/oauth/callback'
@@ -264,6 +276,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   LayoutRoute: typeof LayoutRouteWithChildren
+  ApiHomelabCodexRoute: typeof ApiHomelabCodexRoute
   ApiToolsJobsRoute: typeof ApiToolsJobsRoute
   ApiToolsTodosRoute: typeof ApiToolsTodosRouteWithChildren
   CalendarOauthCallbackRoute: typeof CalendarOauthCallbackRoute
@@ -368,6 +381,13 @@ declare module '@tanstack/react-router' {
       path: '/api/tools/jobs'
       fullPath: '/api/tools/jobs'
       preLoaderRoute: typeof ApiToolsJobsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/homelab/codex': {
+      id: '/api/homelab/codex'
+      path: '/api/homelab/codex'
+      fullPath: '/api/homelab/codex'
+      preLoaderRoute: typeof ApiHomelabCodexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_layout/homelab/services': {
@@ -485,6 +505,7 @@ const ApiToolsTodosRouteWithChildren = ApiToolsTodosRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   LayoutRoute: LayoutRouteWithChildren,
+  ApiHomelabCodexRoute: ApiHomelabCodexRoute,
   ApiToolsJobsRoute: ApiToolsJobsRoute,
   ApiToolsTodosRoute: ApiToolsTodosRouteWithChildren,
   CalendarOauthCallbackRoute: CalendarOauthCallbackRoute,

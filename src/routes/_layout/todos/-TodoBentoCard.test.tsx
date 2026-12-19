@@ -345,7 +345,13 @@ describe("TodoBentoCard", () => {
     expectStillOnDashboard();
   });
 
-  it("updates a due date from the card without navigating", async () => {
+  it("updates a due date from the card without navigating", async ({ onTestFinished }) => {
+    // Keep the fixture outside the relative weekday window, regardless of the CI date.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    vi.setSystemTime(new Date(2026, 11, 1, 12));
     const first = makeTodo();
     renderCard([first]);
 
