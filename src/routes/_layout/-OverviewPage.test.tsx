@@ -8,7 +8,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BriefcaseBusiness, Camera, ShoppingBag } from "lucide-react";
@@ -42,6 +42,19 @@ vi.mock("#/routes/jobs/jobs.functions", () => ({
   getJobs: getJobsMock,
 }));
 
+vi.mock("./spending/-spending.functions", () => ({
+  getSpending: async () => ({
+    month: "2027-01",
+    firstMonth: "2026-12",
+    today: "2027-01-01",
+    days: 1,
+    currency: "CAD",
+    excluded: 0,
+    comparison: [0],
+    items: [{ day: 1, name: "Cafe", title: "", category: "Dining", cents: 1275 }],
+  }),
+}));
+
 class FakeCameraStreamElement extends HTMLElement {
   mode = "";
   media = "";
@@ -62,8 +75,8 @@ const { Route } = await import("./index");
 
 async function renderInsideLayout(content: ReactNode) {
   const rootRoute = createRootRoute({ component: () => <div>{content}</div> });
-  const routes = ["todos", "cameras", "calendar", "buy-list", "jobs", "homelab"].map((path) =>
-    createRoute({ getParentRoute: () => rootRoute, path }),
+  const routes = ["todos", "cameras", "calendar", "buy-list", "spending", "jobs", "homelab"].map(
+    (path) => createRoute({ getParentRoute: () => rootRoute, path }),
   );
   const router = createRouter({
     routeTree: rootRoute.addChildren(routes),
@@ -167,7 +180,7 @@ describe("main dashboard composition", () => {
     expect(todoCard.parentElement?.className).toContain("items-start");
   });
 
-  it("stacks Calendar after Todos and orders Monies, Jobs, Homelab, then Camera in the side column", async () => {
+  it("stacks Calendar after Todos and orders Spending, Monies, Jobs, Homelab, then Camera in the side column", async () => {
     vi.spyOn(Route, "useLoaderData").mockReturnValue({});
     const OverviewPage = Route.options.component as ComponentType;
 
@@ -176,6 +189,7 @@ describe("main dashboard composition", () => {
     const todoCard = screen.getByRole("region", { name: "Todos" });
     const calendarCard = screen.getByRole("region", { name: "Calendar" });
     const cameraCard = screen.getByRole("region", { name: "Camera" }).closest("a");
+    const spendingCard = screen.getByRole("link", { name: "Open Spending" });
     const moniesCard = screen.getByRole("link", { name: "Open Monies tool" });
     const jobsCard = screen.getByRole("region", { name: "Jobs" });
     const homelabCard = screen.getByRole("link", { name: "Open Homelab overview" });
@@ -186,6 +200,9 @@ describe("main dashboard composition", () => {
       todoCard.compareDocumentPosition(calendarCard) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(cameraCard.parentElement).not.toBe(todoCard.parentElement);
+    expect(spendingCard.getAttribute("href")).toBe("/spending");
+    expect(spendingCard.parentElement?.nextElementSibling).toBe(moniesCard);
+    await waitFor(() => expect(spendingCard.textContent).toContain("$12.75"));
     expect(cameraCard.parentElement).toBe(moniesCard.parentElement);
     expect(moniesCard.parentElement).toBe(jobsCard.parentElement);
     expect(jobsCard.parentElement).toBe(homelabCard.parentElement);

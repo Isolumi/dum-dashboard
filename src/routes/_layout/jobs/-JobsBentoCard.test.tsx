@@ -336,13 +336,14 @@ describe("JobsBentoCard", () => {
 });
 
 describe("Jobs tool registration", () => {
-  it("registers Jobs after Monies and before Homelab for overview and sidebar use", () => {
+  it("registers Jobs after Monies and Spending and before Homelab for overview and sidebar use", () => {
     const moniesIndex = tools.findIndex((tool) => tool.id === "monies");
     const jobsIndex = tools.findIndex((tool) => tool.id === "jobs");
     const homelabIndex = tools.findIndex((tool) => tool.id === "homelab");
     const jobs = tools[jobsIndex];
 
-    expect(jobsIndex).toBe(moniesIndex + 1);
+    expect(tools[moniesIndex + 1]).toMatchObject({ id: "spending", route: "/spending" });
+    expect(jobsIndex).toBe(moniesIndex + 2);
     expect(homelabIndex).toBe(jobsIndex + 1);
     expect(jobs).toMatchObject({
       label: "Jobs",
