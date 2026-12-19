@@ -51,6 +51,12 @@ spec:
             - secretRef:
                 name: dum-dashboard-monies-secrets
           env:
+            - name: DUMQ_SPENDING_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: dumq-spending
+                  key: token
+                  optional: true
             - name: DUMQ_TOOL_TOKEN
               valueFrom:
                 secretKeyRef:

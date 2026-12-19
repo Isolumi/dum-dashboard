@@ -4,6 +4,7 @@ import {
   BriefcaseBusiness,
   CalendarDays,
   Camera,
+  ChartNoAxesCombined,
   CheckSquare,
   Server,
   ShoppingBag,
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 import { TodoBentoCard } from "#/routes/_layout/todos/-TodoBentoCard";
 import { CalendarBentoCard } from "#/routes/_layout/calendar/-CalendarBentoCard";
+import { SpendingBentoCard } from "#/routes/_layout/spending/-SpendingBentoCard";
 import { MoniesBentoCard } from "#/routes/_layout/monies/-MoniesBentoCard";
 import { HomelabBentoCard } from "#/routes/_layout/homelab/-HomelabBentoCard";
 import { CameraBentoCard } from "#/routes/_layout/cameras/-CameraBentoCard";
@@ -64,6 +66,13 @@ export const tools: ToolEntry[] = [
     route: "/monies",
     icon: WalletCards,
     BentoCard: MoniesBentoCard,
+  },
+  {
+    id: "spending",
+    label: "Spending",
+    route: "/spending",
+    icon: ChartNoAxesCombined,
+    BentoCard: SpendingBentoCard,
   },
   {
     id: "jobs",
