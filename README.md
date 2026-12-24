@@ -12,9 +12,11 @@ on the same origin. A first visit without a snapshot loads from the network. Suc
 empty results count. Calendar keeps event IDs, titles and times and clears them when
 access expires. Monies separates the overview from the selected page and view.
 
-The indicator beside the clock shows slow refreshes, offline status, failures and data
-over 30 seconds old. Open it for individual refresh times and Retry now. Hidden tabs
-pause polling. The Homelab card can reuse the five displayed counts and observation
+Background refreshes are silent. The indicator beside the clock only appears when you are
+offline, a refresh fails or data is over 30 seconds old. Open it for refresh progress, last
+successful update times and Retry now. Hidden tabs pause polling.
+
+The Homelab card can reuse the five displayed counts and observation
 time, with unknown health until live data arrives. Full Homelab snapshots stay in
 memory during navigation. Camera video and live logs are never cached.
 

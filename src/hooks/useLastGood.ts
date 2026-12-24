@@ -131,7 +131,7 @@ export function useLastGood<T>(
       hasData: () => time.current !== null,
       async read<R>(request: Promise<R>): Promise<R> {
         const id = ++reading.current;
-        // Fast background polls should not flash a spinner every few seconds.
+        // Avoid flashing brief requests in the refresh details popover.
         const delay = setTimeout(() => {
           if (id === reading.current) setRefreshing(true);
         }, 400);
