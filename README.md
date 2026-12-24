@@ -6,16 +6,17 @@ interface.
 
 ## Dashboard refresh behavior
 
-Todos, Buy list, Jobs, Calendar and Monies display the last successful result while refreshing.
-The dashboard reuses snapshots up to 30 minutes old from this tab’s session storage. A first visit,
-expired snapshot or unavailable storage falls back to the normal loading state. Empty results count
-as successful reads. Calendar snapshots contain event IDs, titles and times and are cleared when
+Todos, Buy list, Jobs, Calendar, Monies and Spending retain the last successful result
+for the tab session. A new tab can request a saved Overview from another open DumQ tab
+on the same origin. A first visit without a snapshot loads from the network. Successful
+empty results count. Calendar keeps event IDs, titles and times and clears them when
 access expires. Monies separates the overview from the selected page and view.
 
-The Stale button beside the clock shows which personal tools failed to refresh or have gone
-30 seconds without a successful read. Open it to check their last refresh times. Polling pauses
-in hidden tabs and resumes when visible. Homelab keeps its own freshness labels and shares
-snapshots in memory during navigation. Camera video and live logs are never cached.
+The indicator beside the clock shows slow refreshes, offline status, failures and data
+over 30 seconds old. Open it for individual refresh times and Retry now. Hidden tabs
+pause polling. The Homelab card can reuse the five displayed counts and observation
+time, with unknown health until live data arrives. Full Homelab snapshots stay in
+memory during navigation. Camera video and live logs are never cached.
 
 ## Homelab views
 

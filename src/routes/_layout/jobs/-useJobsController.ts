@@ -72,7 +72,7 @@ export function useJobsController(): JobsController {
     let request: Promise<void>;
     request = (async () => {
       try {
-        const fresh = await getJobs();
+        const fresh = await cache.read(getJobs());
         if (requestSequence !== requestSequenceRef.current) return;
 
         const visibleJobs = sortJobs(fresh).filter((job) => !pendingIdsRef.current.has(job.id));

@@ -78,7 +78,7 @@ export function useBuyListController(): BuyListController {
     let request: Promise<void>;
     request = (async () => {
       try {
-        const fresh = await getBuyList();
+        const fresh = await cache.read(getBuyList());
         if (!isCurrent()) return;
         replace(fresh);
         cache.save(itemsRef.current);

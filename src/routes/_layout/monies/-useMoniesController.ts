@@ -202,11 +202,9 @@ export function useMoniesController(): MoniesController {
           context.view === "active"
             ? getMoniesExpenses({ data: { page: context.page, pageSize: PAGE_SIZE } })
             : getDeletedMoniesExpenses({ data: { page: context.page, pageSize: PAGE_SIZE } });
-        const [freshUsers, freshPage, freshSummary] = await Promise.all([
-          usersRequest,
-          expensesRequest,
-          getMoniesSummary(),
-        ]);
+        const [freshUsers, freshPage, freshSummary] = await cache.read(
+          Promise.all([usersRequest, expensesRequest, getMoniesSummary()]),
+        );
         if (requestId !== loadRequestRef.current) return;
         if (!isSameContext(selectedContextRef.current, context)) return;
 
