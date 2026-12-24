@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LayoutRouteImport } from './routes/_layout'
 import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
+import { Route as ApiListChangesRouteImport } from './routes/api/list-changes'
 import { Route as LayoutDevColoursRouteImport } from './routes/_layout/dev-colours'
 import { Route as LayoutHomelabRouteRouteImport } from './routes/_layout/homelab/route'
 import { Route as LayoutTodosIndexRouteImport } from './routes/_layout/todos/index'
@@ -40,6 +41,11 @@ const LayoutIndexRoute = LayoutIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => LayoutRoute,
+} as any)
+const ApiListChangesRoute = ApiListChangesRouteImport.update({
+  id: '/api/list-changes',
+  path: '/api/list-changes',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const LayoutDevColoursRoute = LayoutDevColoursRouteImport.update({
   id: '/dev-colours',
@@ -148,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/': typeof LayoutIndexRoute
   '/homelab': typeof LayoutHomelabRouteRouteWithChildren
   '/dev-colours': typeof LayoutDevColoursRoute
+  '/api/list-changes': typeof ApiListChangesRoute
   '/homelab/cluster': typeof LayoutHomelabClusterRoute
   '/homelab/deployments': typeof LayoutHomelabDeploymentsRoute
   '/homelab/services': typeof LayoutHomelabServicesRoute
@@ -169,6 +176,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/dev-colours': typeof LayoutDevColoursRoute
+  '/api/list-changes': typeof ApiListChangesRoute
   '/': typeof LayoutIndexRoute
   '/homelab/cluster': typeof LayoutHomelabClusterRoute
   '/homelab/deployments': typeof LayoutHomelabDeploymentsRoute
@@ -194,6 +202,7 @@ export interface FileRoutesById {
   '/_layout': typeof LayoutRouteWithChildren
   '/_layout/homelab': typeof LayoutHomelabRouteRouteWithChildren
   '/_layout/dev-colours': typeof LayoutDevColoursRoute
+  '/api/list-changes': typeof ApiListChangesRoute
   '/_layout/': typeof LayoutIndexRoute
   '/_layout/homelab/cluster': typeof LayoutHomelabClusterRoute
   '/_layout/homelab/deployments': typeof LayoutHomelabDeploymentsRoute
@@ -220,6 +229,7 @@ export interface FileRouteTypes {
     | '/'
     | '/homelab'
     | '/dev-colours'
+    | '/api/list-changes'
     | '/homelab/cluster'
     | '/homelab/deployments'
     | '/homelab/services'
@@ -241,6 +251,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/dev-colours'
+    | '/api/list-changes'
     | '/'
     | '/homelab/cluster'
     | '/homelab/deployments'
@@ -265,6 +276,7 @@ export interface FileRouteTypes {
     | '/_layout'
     | '/_layout/homelab'
     | '/_layout/dev-colours'
+    | '/api/list-changes'
     | '/_layout/'
     | '/_layout/homelab/cluster'
     | '/_layout/homelab/deployments'
@@ -288,6 +300,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   LayoutRoute: typeof LayoutRouteWithChildren
+  ApiListChangesRoute: typeof ApiListChangesRoute
   ApiHomelabCodexRoute: typeof ApiHomelabCodexRoute
   ApiToolsJobsRoute: typeof ApiToolsJobsRoute
   ApiToolsTodosRoute: typeof ApiToolsTodosRouteWithChildren
@@ -310,6 +323,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof LayoutIndexRouteImport
       parentRoute: typeof LayoutRoute
+    }
+    '/api/list-changes': {
+      id: '/api/list-changes'
+      path: '/api/list-changes'
+      fullPath: '/api/list-changes'
+      preLoaderRoute: typeof ApiListChangesRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_layout/dev-colours': {
       id: '/_layout/dev-colours'
@@ -526,6 +546,7 @@ const ApiToolsTodosRouteWithChildren = ApiToolsTodosRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   LayoutRoute: LayoutRouteWithChildren,
+  ApiListChangesRoute: ApiListChangesRoute,
   ApiHomelabCodexRoute: ApiHomelabCodexRoute,
   ApiToolsJobsRoute: ApiToolsJobsRoute,
   ApiToolsTodosRoute: ApiToolsTodosRouteWithChildren,

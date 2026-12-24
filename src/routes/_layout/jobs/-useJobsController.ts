@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { z } from "zod";
 import { useLastGood } from "#/hooks/useLastGood";
-import { usePollingRefresh } from "#/hooks/usePollingRefresh";
+import { useListRefresh } from "#/hooks/useListRefresh";
 import type { Job } from "#/lib/database.types";
 import { deleteAllJobs, deleteJob, getJobs } from "#/routes/jobs/jobs.functions";
 
@@ -99,7 +99,12 @@ export function useJobsController(): JobsController {
     void refresh();
   }, [refresh]);
 
-  usePollingRefresh(refresh, POLL_INTERVAL_MS, { skipWhilePending: true });
+  useListRefresh(
+    "jobs",
+    refresh,
+    POLL_INTERVAL_MS,
+    () => clearingRef.current || pendingIdsRef.current.size > 0 || !!refreshPendingRef.current,
+  );
 
   const clear = useCallback(async (): Promise<boolean> => {
     if (clearingRef.current || pendingIdsRef.current.size > 0) return false;
