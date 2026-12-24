@@ -161,7 +161,7 @@ describe("CalendarBentoCard", () => {
     });
   });
 
-  it("shows new events after the ten-second refresh without a page reload", async () => {
+  it("shows new events after the one-minute refresh without a page reload", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 7, 20, 12));
     vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
@@ -179,7 +179,7 @@ describe("CalendarBentoCard", () => {
     await act(async () => Promise.resolve());
     expect(screen.getByText("Old event")).toBeTruthy();
 
-    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
 
     expect(getCalendarEvents).toHaveBeenCalledTimes(2);
     expect(screen.getByText("New event")).toBeTruthy();
@@ -200,7 +200,7 @@ describe("CalendarBentoCard", () => {
     await act(async () => Promise.resolve());
     expect(screen.getByText("Current event")).toBeTruthy();
 
-    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
 
     expect(screen.getByText("Current event")).toBeTruthy();
     expect(screen.queryByText(/calendar disconnected/i)).toBeNull();
@@ -222,7 +222,9 @@ describe("CalendarBentoCard", () => {
       .mockReturnValueOnce(newerPoll.promise);
 
     render(React.createElement(CalendarBentoCard, { tool: mockTool, data: null }));
-    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
     expect(getCalendarEvents).toHaveBeenCalledTimes(2);
 
     await act(async () => {

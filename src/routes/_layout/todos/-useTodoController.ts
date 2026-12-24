@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { z } from "zod";
 import { useLastGood } from "#/hooks/useLastGood";
-import { usePollingRefresh } from "#/hooks/usePollingRefresh";
+import { useListRefresh } from "#/hooks/useListRefresh";
 import type { Todo, TodoPriority, TodoStatus } from "#/lib/database.types";
 import {
   createTodo,
@@ -196,8 +196,10 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
     return () => clearTimeout(timer);
   }, [mutationError]);
 
+  const activeLoads = useRef(0);
   const loadTodos = useCallback(
     async ({ showLoading = true }: { showLoading?: boolean } = {}): Promise<void> => {
+      activeLoads.current++;
       const requestId = ++loadRequestRef.current;
       const revisionAtRequestStart = mutationRevisionRef.current;
       const mutationActiveAtRequestStart = mutationCountRef.current > 0;
@@ -223,6 +225,8 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
         cache.fail();
         setLoadError(LOAD_ERROR);
         setStatus((current) => (current === "ready" ? current : "error"));
+      } finally {
+        activeLoads.current--;
       }
     },
     [cache, replaceTodos],
@@ -244,22 +248,25 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") refreshClock();
     };
+    // Local date boundaries must advance independently of network reads.
+    const clock = setInterval(refreshWhenVisible, 3_000);
     window.addEventListener("focus", refreshClock);
     document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
+      clearInterval(clock);
       window.removeEventListener("focus", refreshClock);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [refreshClock]);
 
-  usePollingRefresh(
+  useListRefresh(
+    "todos",
     () => {
       if (draggingRef.current) return;
-      refreshClock();
       return loadTodos({ showLoading: false });
     },
     POLL_INTERVAL_MS,
-    { skipWhilePending: true },
+    () => draggingRef.current || mutationCountRef.current > 0 || activeLoads.current > 0,
   );
 
   const setDragging = useCallback(

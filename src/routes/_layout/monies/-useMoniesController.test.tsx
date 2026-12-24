@@ -108,7 +108,7 @@ describe("useMoniesController", () => {
     expect(getMoniesSummary).toHaveBeenCalledOnce();
   });
 
-  it("refreshes the visible page every ten seconds without returning to loading", async () => {
+  it("refreshes the visible page every minute without returning to loading", async () => {
     vi.useFakeTimers();
     const initialRequest = deferred<MoniesExpensePage>();
     vi.mocked(getMoniesExpenses).mockReturnValueOnce(initialRequest.promise);
@@ -122,7 +122,7 @@ describe("useMoniesController", () => {
     expect(getMoniesExpenses).toHaveBeenCalledTimes(1);
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(9_999);
+      await vi.advanceTimersByTimeAsync(59_999);
     });
     expect(getMoniesExpenses).toHaveBeenCalledTimes(1);
 
@@ -465,7 +465,7 @@ describe("useMoniesController", () => {
       await initialRequest.promise;
     });
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(60_000);
     });
     expect(getMoniesExpenses).toHaveBeenCalledTimes(2);
 
