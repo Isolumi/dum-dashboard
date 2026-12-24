@@ -1,3 +1,4 @@
+import { listChanged } from "#/lib/listChanges.server";
 import type { z } from "zod";
 
 import type { Todo } from "#/lib/database.types";
@@ -113,6 +114,7 @@ export async function createTodoRecord(input: z.infer<typeof CreateTodoSchema>):
     .select(TODO_COLUMNS)
     .single();
   if (error) throwDatabaseError(error);
+  listChanged("todos");
   return data;
 }
 
@@ -125,7 +127,9 @@ export async function updateTodoRecord(input: z.infer<typeof UpdateTodoSchema>):
     .select(TODO_COLUMNS)
     .maybeSingle();
   if (error) throwDatabaseError(error);
-  return requireTodo(data);
+  const todo = requireTodo(data);
+  listChanged("todos");
+  return todo;
 }
 
 export async function deleteTodoRecord(id: string): Promise<Todo> {
@@ -136,7 +140,9 @@ export async function deleteTodoRecord(id: string): Promise<Todo> {
     .select(TODO_COLUMNS)
     .maybeSingle();
   if (error) throwDatabaseError(error);
-  return requireTodo(data);
+  const todo = requireTodo(data);
+  listChanged("todos");
+  return todo;
 }
 
 export async function deleteTodoRecordIfUnchanged(
@@ -180,6 +186,7 @@ export async function deleteTodoRecordIfUnchanged(
     .maybeSingle();
   if (error) throwDatabaseError(error);
   if (!data) throw new TodoDomainError("conflict");
+  listChanged("todos");
   return data;
 }
 
@@ -190,6 +197,7 @@ export async function reorderTodoRecords(input: z.infer<typeof ReorderTodosSchem
     p_ordered_ids: input.ordered_ids,
   });
   if (error) throwDatabaseError(error);
+  listChanged("todos");
 }
 
 export async function moveTodoRecord(input: z.infer<typeof MoveTodoSchema>): Promise<void> {
@@ -200,6 +208,7 @@ export async function moveTodoRecord(input: z.infer<typeof MoveTodoSchema>): Pro
     p_target_ids: input.target_ids,
   });
   if (error) throwDatabaseError(error);
+  listChanged("todos");
 }
 
 function todoSection(todo: Todo): TodoSection {

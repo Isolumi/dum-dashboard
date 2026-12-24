@@ -42,6 +42,22 @@ describe("usePollingRefresh", () => {
     expect(refresh).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps the original refresh deadline across a short tab switch", async () => {
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const refresh = vi.fn();
+    renderHook(() => usePollingRefresh(refresh, 60_000));
+    await vi.advanceTimersByTimeAsync(50_000);
+    visibility.mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(9_000);
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(refresh).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
   it("can skip a refresh while the previous refresh is pending", async () => {
     vi.useFakeTimers();
     let resolveRefresh!: () => void;

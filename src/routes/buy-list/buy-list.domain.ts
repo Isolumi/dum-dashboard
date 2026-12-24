@@ -1,3 +1,4 @@
+import { listChanged } from "#/lib/listChanges.server";
 import type { BuyListItem } from "#/lib/database.types";
 import { getSupabaseAdmin } from "#/lib/supabase-admin";
 import {
@@ -55,6 +56,7 @@ export function createBuyListRecord(input: CreateBuyListItemInput): Promise<BuyL
       .select(COLUMNS)
       .maybeSingle();
     if (error || !data) throw new BuyListDomainError("database_unavailable");
+    listChanged("buy-list");
     return data;
   });
 }
@@ -70,6 +72,7 @@ export function renameBuyListRecord(input: RenameBuyListItemInput): Promise<BuyL
       .maybeSingle();
     if (error) throw new BuyListDomainError("database_unavailable");
     if (!data) throw new BuyListDomainError("not_found");
+    listChanged("buy-list");
     return data;
   });
 }
@@ -85,6 +88,7 @@ export function deleteBuyListRecord(id: string): Promise<BuyListItem> {
       .maybeSingle();
     if (error) throw new BuyListDomainError("database_unavailable");
     if (!data) throw new BuyListDomainError("not_found");
+    listChanged("buy-list");
     return data;
   });
 }

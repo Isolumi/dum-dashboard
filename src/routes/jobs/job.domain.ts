@@ -1,3 +1,4 @@
+import { listChanged } from "#/lib/listChanges.server";
 import type { Job } from "#/lib/database.types";
 import { getSupabaseAdmin } from "#/lib/supabase-admin";
 import { SaveJobSchema, type SaveJobInput } from "./job.schemas";
@@ -59,7 +60,10 @@ export async function saveJobRecord(input: SaveJobInput): Promise<SaveJobResult>
     .select(JOB_COLUMNS)
     .maybeSingle();
   if (upsertError) throwDatabaseError(upsertError);
-  if (created) return { status: "created", job: created };
+  if (created) {
+    listChanged("jobs");
+    return { status: "created", job: created };
+  }
 
   const { data: existing, error: selectError } = await admin
     .from("jobs")
@@ -80,6 +84,7 @@ export async function deleteJobRecord(id: string): Promise<Job> {
     .maybeSingle();
   if (error) throwDatabaseError(error);
   if (!data) throw new JobDomainError("not_found");
+  listChanged("jobs");
   return data;
 }
 
@@ -87,4 +92,5 @@ export async function deleteAllJobRecords(): Promise<void> {
   // Jobs is a single-owner table. Its primary key is non-null, so this matches every row.
   const { error } = await getSupabaseAdmin().from("jobs").delete().not("id", "is", null);
   if (error) throwDatabaseError(error);
+  listChanged("jobs");
 }

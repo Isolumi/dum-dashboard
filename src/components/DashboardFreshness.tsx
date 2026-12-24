@@ -30,12 +30,13 @@ export function useDelayedSource(
   name: string,
   time: number | null,
   failed: boolean,
-  refreshing = false,
+  refreshing: boolean,
+  staleAfter: number,
 ) {
   const report = useContext(ReportContext);
   useEffect(() => {
     if (!report) return;
-    const remaining = time === null ? Infinity : time + 30_000 - Date.now();
+    const remaining = time === null ? Infinity : time + staleAfter - Date.now();
     const show = (state: Source["state"]) => report(name, { time, state, refreshing });
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Only the open popover shows activity. Polling alone never raises a warning.
@@ -46,7 +47,7 @@ export function useDelayedSource(
       clearTimeout(timer);
       report(name, null);
     };
-  }, [report, name, time, failed, refreshing]);
+  }, [report, name, time, failed, refreshing, staleAfter]);
 }
 
 function savedAt(time: number | null) {

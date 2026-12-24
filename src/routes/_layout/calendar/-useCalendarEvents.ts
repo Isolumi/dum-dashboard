@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { z } from "zod";
 import { forgetSnapshot, useLastGood } from "#/hooks/useLastGood";
 import { usePollingRefresh } from "#/hooks/usePollingRefresh";
+import { externalCheckMs } from "#/lib/refreshPolicy";
 import type { CalendarEvent } from "./-calendar.api";
 import { getCalendarEvents } from "./-calendar.functions";
 import { getUpcomingEvents } from "./-calendarUtils";
@@ -82,7 +83,7 @@ export function useCalendarEvents(month?: Date) {
       sequence.current += 1;
     };
   }, [cache, load]);
-  usePollingRefresh(load, 10_000, { skipWhilePending: true });
+  usePollingRefresh(load, externalCheckMs, { skipWhilePending: true });
 
   return { events, status, setStatus, retry: load };
 }

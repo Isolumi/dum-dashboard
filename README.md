@@ -12,9 +12,18 @@ on the same origin. A first visit without a snapshot loads from the network. Suc
 empty results count. Calendar keeps event IDs, titles and times and clears them when
 access expires. Monies separates the overview from the selected page and view.
 
-Background refreshes are silent. The indicator beside the clock only appears when you are
-offline, a refresh fails or data is over 30 seconds old. Open it for refresh progress, last
-successful update times and Retry now. Hidden tabs pause polling.
+Each visible tab with Todos, Jobs or Buy list opens one server-sent event stream at
+`/api/list-changes`. Successful dashboard and tool API writes publish only the list name.
+The browser rereads that list after any pending edits finish. Tabs catch up on reconnect
+and check the lists every two minutes to cover missed events and direct database changes.
+When the stream is unavailable, Todos falls back to three-second checks and the other
+lists to ten-second checks. The in-memory stream assumes one dashboard process. Use a
+shared notification source before scaling to multiple replicas.
+
+Calendar, Monies and Spending refresh once a minute. Homelab still checks every ten
+seconds. Hidden tabs pause updates. The clock indicator shows failures and offline
+status immediately. It flags stale data after 90 seconds for minute-based cards, 150
+seconds for the lists and 30 seconds for Homelab. Open it for progress and Retry now.
 
 The Homelab card can reuse the five displayed counts and observation
 time, with unknown health until live data arrives. Full Homelab snapshots stay in

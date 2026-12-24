@@ -1,4 +1,5 @@
 import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { staleAfterMs } from "#/lib/refreshPolicy";
 import type { ZodType } from "zod";
 import { useDelayedSource } from "#/components/DashboardFreshness";
 
@@ -56,7 +57,7 @@ export function useLastGood<T>(
   const [refreshing, setRefreshing] = useState(false);
   const reading = useRef(0);
   const cleared = useRef(0);
-  useDelayedSource(name, updated, failed, refreshing);
+  useDelayedSource(name, updated, failed, refreshing, staleAfterMs(slot));
 
   useLayoutEffect(() => {
     active.current = true;

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLastGood } from "#/hooks/useLastGood";
 import { usePollingRefresh } from "#/hooks/usePollingRefresh";
+import { externalCheckMs } from "#/lib/refreshPolicy";
 import { savedBalance } from "./-responseSchemas";
 
 import { Skeleton } from "#/components/ui/skeleton";
@@ -11,7 +12,7 @@ import type { ToolEntry } from "#/tools/registry";
 import { OwedSummary } from "./-OwedSummary";
 import type { MoniesExpense, MoniesSummary } from "./-monies.types";
 
-const REFRESH_INTERVAL_MS = 10_000;
+const REFRESH_INTERVAL_MS = externalCheckMs;
 const MAX_EXPENSES = 3;
 
 const currencyFormatter = new Intl.NumberFormat("en-CA", {

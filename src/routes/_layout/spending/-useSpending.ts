@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLastGood } from "#/hooks/useLastGood";
 import { usePollingRefresh } from "#/hooks/usePollingRefresh";
+import { externalCheckMs } from "#/lib/refreshPolicy";
 import { getSpending } from "./-spending.functions";
 import { snapshot, spendingView, monthOptions, type Snapshot } from "./-model";
 
@@ -35,7 +36,7 @@ export function useSpending(month?: string) {
       sequence.current++;
     };
   }, [load]);
-  usePollingRefresh(load, 20000, { skipWhilePending: true });
+  usePollingRefresh(load, externalCheckMs, { skipWhilePending: true });
   const view = useMemo(() => data && spendingView(data), [data]);
   const options = useMemo(() => (data ? monthOptions(data) : []), [data]);
   return { view, options, failed, load };

@@ -102,7 +102,7 @@ describe("MoniesBentoCard", () => {
     expect(screen.getByText("Expense 1")).toBeTruthy();
     expect(screen.queryByText("Could not load entries.")).toBeNull();
     expect(screen.queryByText("Settled up")).toBeNull();
-    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
     expect(screen.getByText("Settled up")).toBeTruthy();
     expect(screen.queryByText("Expense 1")).toBeNull();
   });
@@ -191,7 +191,7 @@ describe("MoniesBentoCard", () => {
     expect(screen.queryByText(/private service detail/i)).toBeNull();
   });
 
-  it("refreshes every ten seconds only while the page is visible", async () => {
+  it("refreshes every minute only while the page is visible", async () => {
     vi.useFakeTimers();
     const visibility = vi.spyOn(document, "visibilityState", "get");
     visibility.mockReturnValue("visible");
@@ -201,20 +201,20 @@ describe("MoniesBentoCard", () => {
     expect(getMoniesExpenses).toHaveBeenCalledTimes(1);
     expect(getMoniesSummary).toHaveBeenCalledTimes(1);
 
-    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
     expect(getMoniesExpenses).toHaveBeenCalledTimes(2);
     expect(getMoniesSummary).toHaveBeenCalledTimes(2);
 
     visibility.mockReturnValue("hidden");
     act(() => document.dispatchEvent(new Event("visibilitychange")));
-    await act(async () => vi.advanceTimersByTimeAsync(30_000));
+    await act(async () => vi.advanceTimersByTimeAsync(90_000));
     expect(getMoniesExpenses).toHaveBeenCalledTimes(2);
     expect(getMoniesSummary).toHaveBeenCalledTimes(2);
 
     visibility.mockReturnValue("visible");
     act(() => document.dispatchEvent(new Event("visibilitychange")));
     // Catch up immediately on return, then resume the normal cadence.
-    await act(async () => vi.advanceTimersByTimeAsync(9_999));
+    await act(async () => vi.advanceTimersByTimeAsync(59_999));
     expect(getMoniesExpenses).toHaveBeenCalledTimes(3);
     expect(getMoniesSummary).toHaveBeenCalledTimes(3);
   });
@@ -229,7 +229,9 @@ describe("MoniesBentoCard", () => {
       .mockReturnValueOnce(newerRequest.promise);
 
     render(<MoniesBentoCard tool={mockTool} data={null} />);
-    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
     expect(getMoniesExpenses).toHaveBeenCalledTimes(2);
 
     await act(async () => {
@@ -257,7 +259,9 @@ describe("MoniesBentoCard", () => {
       .mockReturnValueOnce(newerRequest.promise);
 
     render(<MoniesBentoCard tool={mockTool} data={null} />);
-    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
 
     await act(async () => {
       newerRequest.resolve(makePage([makeExpense(2, { item: "Current expense" })]));

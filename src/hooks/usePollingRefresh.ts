@@ -4,12 +4,13 @@ export const retryVisibleEvent = "dumq:retry-visible";
 
 type PollingRefreshOptions = {
   skipWhilePending?: boolean;
+  streamHandlesResume?: boolean;
 };
 
 export function usePollingRefresh(
   callback: () => void | Promise<void>,
   intervalMs: number,
-  { skipWhilePending = false }: PollingRefreshOptions = {},
+  { skipWhilePending = false, streamHandlesResume = false }: PollingRefreshOptions = {},
 ): void {
   const callbackRef = useRef(callback);
 
@@ -20,13 +21,14 @@ export function usePollingRefresh(
   useEffect(() => {
     let refreshPending = false;
 
-    let interval: ReturnType<typeof setInterval> | undefined;
-    let lastRefresh = Date.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let next = Date.now() + intervalMs;
     const poll = () => {
-      if (document.visibilityState === "hidden") return;
+      if (document.visibilityState === "hidden" || !navigator.onLine) return;
+      next = Date.now() + intervalMs;
+      timer = setTimeout(poll, intervalMs);
       if (skipWhilePending && refreshPending) return;
 
-      lastRefresh = Date.now();
       const refresh = callbackRef.current();
       if (skipWhilePending) {
         refreshPending = true;
@@ -37,24 +39,31 @@ export function usePollingRefresh(
     };
 
     const resume = () => {
-      clearInterval(interval);
-      if (document.visibilityState === "hidden") return;
-      if (Date.now() - lastRefresh >= intervalMs) poll();
-      interval = setInterval(poll, intervalMs);
+      clearTimeout(timer);
+      if (document.visibilityState === "hidden" || !navigator.onLine) return;
+      // Preserve the next due time across short tab switches. When the stream
+      // is available its handshake already catches up after a reconnect.
+      if (streamHandlesResume) next = Date.now() + intervalMs;
+      if (next <= Date.now()) poll();
+      else timer = setTimeout(poll, next - Date.now());
     };
     const reconnect = () => {
-      lastRefresh = 0;
-      resume();
+      clearTimeout(timer);
+      next = 0;
+      poll();
     };
     resume();
     document.addEventListener("visibilitychange", resume);
-    window.addEventListener("online", reconnect);
+    const online = streamHandlesResume ? resume : reconnect;
+    window.addEventListener("online", online);
+    window.addEventListener("offline", resume);
     window.addEventListener(retryVisibleEvent, reconnect);
     return () => {
-      clearInterval(interval);
+      clearTimeout(timer);
       document.removeEventListener("visibilitychange", resume);
-      window.removeEventListener("online", reconnect);
+      window.removeEventListener("online", online);
+      window.removeEventListener("offline", resume);
       window.removeEventListener(retryVisibleEvent, reconnect);
     };
-  }, [intervalMs, skipWhilePending]);
+  }, [intervalMs, skipWhilePending, streamHandlesResume]);
 }

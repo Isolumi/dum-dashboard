@@ -3,6 +3,7 @@ import { forgetSnapshot, useLastGood } from "#/hooks/useLastGood";
 import { savedPage } from "./-responseSchemas";
 
 import { usePollingRefresh } from "#/hooks/usePollingRefresh";
+import { externalCheckMs } from "#/lib/refreshPolicy";
 import {
   createMoniesExpense,
   deleteMoniesExpense,
@@ -22,7 +23,7 @@ import type {
 } from "./-monies.types";
 
 const PAGE_SIZE = 20;
-const POLL_INTERVAL_MS = 10_000;
+const POLL_INTERVAL_MS = externalCheckMs;
 const MUTATION_ERROR_DURATION_MS = 6_000;
 const LOAD_ERROR = "Could not load entries. Check your connection and try again.";
 const SAVE_ERROR = "Could not save entry. Check your connection and try again.";

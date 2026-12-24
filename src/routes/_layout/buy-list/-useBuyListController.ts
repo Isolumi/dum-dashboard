@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { useLastGood } from "#/hooks/useLastGood";
-import { usePollingRefresh } from "#/hooks/usePollingRefresh";
+import { useListRefresh } from "#/hooks/useListRefresh";
 import type { BuyListItem } from "#/lib/database.types";
 import {
   createBuyListItem,
@@ -101,7 +101,12 @@ export function useBuyListController(): BuyListController {
   useEffect(() => {
     void refresh();
   }, [refresh]);
-  usePollingRefresh(refresh, 10_000, { skipWhilePending: true });
+  useListRefresh(
+    "buy-list",
+    refresh,
+    10_000,
+    () => pendingRef.current.size > 0 || !!readRef.current,
+  );
 
   const mutate = useCallback(
     async (

@@ -78,6 +78,35 @@ describe("last good tab snapshot", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("does not flag a healthy source before its next scheduled read and grace period", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(
+      () => ({
+        jobs: useLastGood("Jobs", "jobs", rows, vi.fn()),
+        calendar: useLastGood("Calendar", "agenda", rows, vi.fn()),
+      }),
+      {
+        wrapper: ({ children }) => (
+          <DashboardFreshness>
+            {children}
+            <FreshnessIndicator />
+          </DashboardFreshness>
+        ),
+      },
+    );
+    act(() => {
+      result.current.jobs.save([]);
+      result.current.calendar.save([]);
+    });
+    act(() => vi.advanceTimersByTime(89_999));
+    expect(screen.queryByRole("button")).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByRole("button", { name: "Stale data for Calendar" })).toBeTruthy();
+    act(() => result.current.calendar.save([]));
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(screen.getByRole("button", { name: "Stale data for Jobs" })).toBeTruthy();
+  });
+
   it("keeps slow background polls silent and the failure label steady during a retry", async () => {
     vi.useFakeTimers();
     const { result } = renderHook(() => useLastGood("List", "quiet", rows, vi.fn()), {
