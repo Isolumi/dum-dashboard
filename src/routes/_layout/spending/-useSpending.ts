@@ -18,7 +18,7 @@ export function useSpending(month?: string) {
   const load = useCallback(async () => {
     const request = ++sequence.current;
     try {
-      const result = await getSpending({ data: { month } });
+      const result = await cache.read(getSpending({ data: { month } }));
       if (request !== sequence.current) return;
       cache.save(result);
       setData(result);

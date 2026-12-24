@@ -47,9 +47,11 @@ export function useCalendarEvents(month?: Date) {
       setStatus(reason);
     }
     try {
-      const result = await getCalendarEvents({
-        data: { time_min: from.toISOString(), time_max: until.toISOString() },
-      });
+      const result = await cache.read(
+        getCalendarEvents({
+          data: { time_min: from.toISOString(), time_max: until.toISOString() },
+        }),
+      );
       if (sequence.current !== id) return;
       if (result.status !== "ready") return disconnect(result.status);
       const rows = start

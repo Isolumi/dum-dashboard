@@ -204,7 +204,7 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
       if (showLoading && !cache.hasData()) setStatus("loading");
 
       try {
-        const fresh = await getTodos();
+        const fresh = await cache.read(getTodos());
         if (requestId <= lastSettledRef.current) return;
         lastSettledRef.current = requestId;
         const mutationOverlappedRequest =

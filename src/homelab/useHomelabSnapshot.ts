@@ -1,3 +1,4 @@
+import { retryVisibleEvent } from "#/hooks/usePollingRefresh";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import type { Snapshot } from "@shared/homelab/contracts";
@@ -107,6 +108,7 @@ export function useHomelabSnapshot<T extends Snapshot<unknown>>(
     const reconnect = () => void refresh();
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("online", reconnect);
+    window.addEventListener(retryVisibleEvent, reconnect);
 
     const firstRun = !mounted.current;
     mounted.current = true;
@@ -116,6 +118,7 @@ export function useHomelabSnapshot<T extends Snapshot<unknown>>(
       cancelled = true;
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("online", reconnect);
+      window.removeEventListener(retryVisibleEvent, reconnect);
       controller.abort();
       if (timeoutId) clearTimeout(timeoutId);
     };

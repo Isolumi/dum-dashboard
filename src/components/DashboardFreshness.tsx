@@ -1,20 +1,21 @@
 import { retryVisibleEvent } from "#/hooks/usePollingRefresh";
-import { ClockAlert } from "lucide-react";
+import { ClockAlert, CloudOff, RefreshCw, TriangleAlert } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "./ui/popover";
 
-type Report = (name: string, time: number | null) => void;
+type Source = { time: number | null; state: "Stale" | "Refreshing" | "Refresh failed" };
+type Report = (name: string, source: Source | null) => void;
 const ReportContext = createContext<Report | null>(null);
-const Delays = createContext<Record<string, number>>({});
+const Delays = createContext<Record<string, Source>>({});
 
 export function DashboardFreshness({ children }: { children: ReactNode }) {
-  const [delayed, setDelayed] = useState<Record<string, number>>({});
-  const report = useCallback<Report>((name, time) => {
+  const [delayed, setDelayed] = useState<Record<string, Source>>({});
+  const report = useCallback<Report>((name, source) => {
     setDelayed((previous) => {
-      if ((previous[name] ?? null) === time) return previous;
+      if (!source && !previous[name]) return previous;
       const next = { ...previous };
-      if (time === null) delete next[name];
-      else next[name] = time;
+      if (source) next[name] = source;
+      else delete next[name];
       return next;
     });
   }, []);
@@ -25,67 +26,99 @@ export function DashboardFreshness({ children }: { children: ReactNode }) {
   );
 }
 
-export function useDelayedSource(name: string, time: number | null, failed: boolean) {
+export function useDelayedSource(
+  name: string,
+  time: number | null,
+  failed: boolean,
+  refreshing = false,
+) {
   const report = useContext(ReportContext);
   useEffect(() => {
-    if (!report || time === null) return;
-    const remaining = time + 30_000 - Date.now();
-    const mark = () => report(name, time);
-    if (failed || remaining <= 0) mark();
-    const timer = !failed && remaining > 0 ? setTimeout(mark, remaining) : undefined;
+    if (!report) return;
+    const remaining = time === null ? Infinity : time + 30_000 - Date.now();
+    const show = (state: Source["state"]) => report(name, { time, state });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (refreshing) show("Refreshing");
+    else if (failed) show("Refresh failed");
+    else if (remaining <= 0) show("Stale");
+    else if (time !== null) timer = setTimeout(() => show("Stale"), remaining);
     return () => {
       clearTimeout(timer);
       report(name, null);
     };
-  }, [report, name, time, failed]);
+  }, [report, name, time, failed, refreshing]);
+}
+
+function savedAt(time: number | null) {
+  if (time === null) return "No saved data";
+  const date = new Date(time);
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    : date.toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
 }
 
 export function FreshnessIndicator() {
-  const [retrying, setRetrying] = useState(false);
+  const [offline, setOffline] = useState(false);
   useEffect(() => {
-    if (!retrying) return;
-    const timer = setTimeout(() => setRetrying(false), 1500);
-    return () => clearTimeout(timer);
-  }, [retrying]);
+    const update = () => setOffline(!navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
   const sources = Object.entries(useContext(Delays));
-  if (!sources.length) return null;
+  if (!sources.length && !offline) return null;
+  const failed = sources.some(([, s]) => s.state === "Refresh failed");
+  const busy = sources.some(([, s]) => s.state === "Refreshing");
+  const label = offline ? "Offline" : failed ? "Refresh failed" : busy ? "Refreshing" : "Stale";
+  const Icon = offline ? CloudOff : failed ? TriangleAlert : busy ? RefreshCw : ClockAlert;
   return (
     <Popover>
       <PopoverTrigger
-        aria-label={`Stale data for ${sources.map(([name]) => name).join(", ")}`}
-        className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-health-unknown hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={
+          sources.length ? `Stale data for ${sources.map(([name]) => name).join(", ")}` : "Offline"
+        }
+        title={label}
+        className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring ${label === "Refreshing" ? "text-muted-foreground" : "text-health-unknown"}`}
       >
-        <ClockAlert aria-hidden className="size-3.5" />
-        Stale
+        <Icon
+          aria-hidden
+          className={`size-3.5 ${label === "Refreshing" ? "motion-safe:animate-spin" : ""}`}
+        />
+        <span className="hidden sm:inline" role="status">
+          {label}
+        </span>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-56 p-3 text-xs">
-        <PopoverTitle className="text-xs">Last successful refresh</PopoverTitle>
-        {sources.map(([name, time]) => (
-          <div key={name} className="flex justify-between gap-3">
-            {name}
-            <time
-              dateTime={new Date(time).toISOString()}
-              className="tabular-nums text-muted-foreground"
-            >
-              {new Date(time).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-                second: "2-digit",
-              })}
-            </time>
+      <PopoverContent align="end" className="w-72 max-w-[calc(100vw-1rem)] p-3 text-xs">
+        <PopoverTitle className="text-sm">{label}</PopoverTitle>
+        {sources.length > 0 && <p className="text-muted-foreground">Last successful refresh</p>}
+        {sources.map(([name, { time, state }]) => (
+          <div key={name} className="flex items-center justify-between gap-2">
+            <div>
+              {name}
+              <div className="text-muted-foreground">{state}</div>
+            </div>
+            <span className="tabular-nums text-muted-foreground">{savedAt(time)}</span>
           </div>
         ))}
-        <p className="text-muted-foreground">Updates will retry automatically.</p>
+        <p className="text-muted-foreground">
+          {offline ? "Updates resume when you reconnect." : "Updates will retry automatically."}
+        </p>
         <button
           type="button"
           className="min-h-9 rounded-md bg-accent font-medium hover:text-primary disabled:opacity-70"
-          disabled={retrying}
-          onClick={() => {
-            setRetrying(true);
-            window.dispatchEvent(new Event(retryVisibleEvent));
-          }}
+          disabled={offline || sources.every(([, s]) => s.state === "Refreshing")}
+          onClick={() => window.dispatchEvent(new Event(retryVisibleEvent))}
         >
-          {retrying ? "Retry requested" : "Retry now"}
+          {busy && !failed ? "Refreshing…" : "Retry now"}
         </button>
       </PopoverContent>
     </Popover>
