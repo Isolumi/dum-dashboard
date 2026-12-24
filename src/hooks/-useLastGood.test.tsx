@@ -78,6 +78,43 @@ describe("last good tab snapshot", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("keeps slow background polls silent and the failure label steady during a retry", async () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useLastGood("List", "quiet", rows, vi.fn()), {
+      wrapper: ({ children }) => (
+        <DashboardFreshness>
+          {children}
+          <FreshnessIndicator />
+        </DashboardFreshness>
+      ),
+    });
+    const refresh = () =>
+      result.current
+        .read(new Promise<string[]>((resolve) => setTimeout(() => resolve(["current"]), 2_000)))
+        .then((data) => result.current.save(data));
+    act(() => result.current.save(["saved"]));
+    for (let i = 0; i < 3; i++) {
+      const poll = refresh();
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(screen.queryByRole("button")).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_000);
+        await poll;
+      });
+      expect(screen.queryByRole("button")).toBeNull();
+    }
+    act(() => result.current.fail());
+    const warning = screen.getByTitle("Refresh failed");
+    const retry = refresh();
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(screen.getByTitle("Refresh failed")).toBe(warning);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+      await retry;
+    });
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("keeps cached rows during a slow read, reports timeout and clears after retry", async () => {
     vi.useFakeTimers();
     const restore = vi.fn();
@@ -99,7 +136,7 @@ describe("last good tab snapshot", () => {
       .read(new Promise<string[]>(() => {}))
       .catch(() => result.current.fail());
     act(() => vi.advanceTimersByTime(500));
-    expect(screen.getByTitle("Refreshing")).toBeTruthy();
+    expect(screen.getByTitle("Stale")).toBeTruthy();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(25000);
       await load;
