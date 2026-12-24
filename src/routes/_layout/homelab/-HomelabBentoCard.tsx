@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import { z } from "zod";
+import { useLastGood } from "#/hooks/useLastGood";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, Clock3, Server } from "lucide-react";
 
@@ -97,55 +100,85 @@ function LoadingHomelabCard() {
   );
 }
 
+// Cache only the five counters visible on Overview. Never retain infrastructure
+// names, issue descriptions, source details, health verdicts or logs here.
+const count = z.number().int().nonnegative();
+const countsSchema = z.object({
+  observedAt: z.string().datetime({ offset: true }),
+  ready: count,
+  nodes: count,
+  healthy: count,
+  workloads: count,
+  issues: count,
+});
+type Counts = z.infer<typeof countsSchema>;
+function counters(snapshot: OverviewSnapshot | null): Counts | null {
+  if (!snapshot?.data) return null;
+  const { cluster, workloads, activeIssues } = snapshot.data;
+  return {
+    observedAt: snapshot.observedAt,
+    ready: cluster.readyNodes,
+    nodes: cluster.totalNodes,
+    healthy: workloads.healthy,
+    workloads: workloads.total,
+    issues: activeIssues.length,
+  };
+}
+
 function LiveHomelabCard({ initialSnapshot }: { initialSnapshot: OverviewSnapshot | null }) {
+  const [saved, setSaved] = useState<Counts | null>(null);
+  const cache = useLastGood("Homelab", "homelab-counts", countsSchema, setSaved);
   const { snapshot, refreshing, error } = useHomelabSnapshot(
-    (signal) => getHomelabOverview({ signal }),
+    (signal) => cache.read(getHomelabOverview({ signal })),
     initialSnapshot,
     { view: "overview" },
   );
-  if (!snapshot) return refreshing && !error ? <LoadingHomelabCard /> : <UnavailableHomelabCard />;
-
-  const displayStatus = error ? "unknown" : snapshot.status;
-  const data = snapshot.data;
-
+  useEffect(() => {
+    const values = counters(snapshot);
+    if (values) cache.save(values, Date.parse(values.observedAt));
+    if (error || (snapshot && !values)) cache.fail();
+  }, [snapshot, cache, error]);
+  const data = counters(snapshot) ?? saved;
+  if (!data) return refreshing && !error ? <LoadingHomelabCard /> : <UnavailableHomelabCard />;
+  const displayStatus = error || !snapshot?.data ? "unknown" : snapshot.status;
   return (
     <CardFrame>
       <CardHeader status={displayStatus} />
-      {data ? (
-        <div className="mt-4 grid grid-cols-3 divide-x divide-border/70">
-          <div className="pr-3">
-            <p className="text-lg font-semibold tabular-nums text-foreground">
-              {data.cluster.readyNodes} / {data.cluster.totalNodes}
-            </p>
-            <p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">nodes ready</p>
-          </div>
-          <div className="px-3">
-            <p className="text-lg font-semibold tabular-nums text-foreground">
-              {data.workloads.healthy} / {data.workloads.total}
-            </p>
-            <p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">healthy workloads</p>
-          </div>
-          <div className="pl-3">
-            <p className="text-lg font-semibold tabular-nums text-foreground">
-              {data.activeIssues.length}
-            </p>
-            <p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">
-              active {data.activeIssues.length === 1 ? "issue" : "issues"}
-            </p>
-          </div>
+      <div className="mt-4 grid grid-cols-3 divide-x divide-border/70">
+        <div className="pr-3">
+          <p className="text-lg font-semibold tabular-nums text-foreground">
+            {data.ready} / {data.nodes}
+          </p>
+          <p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">nodes ready</p>
         </div>
-      ) : (
-        <p className="mt-4 text-xs text-health-unknown">Homelab snapshot unavailable</p>
-      )}
+        <div className="px-3">
+          <p className="text-lg font-semibold tabular-nums text-foreground">
+            {data.healthy} / {data.workloads}
+          </p>
+          <p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">healthy workloads</p>
+        </div>
+        <div className="pl-3">
+          <p className="text-lg font-semibold tabular-nums text-foreground">{data.issues}</p>
+          <p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">
+            active {data.issues === 1 ? "issue" : "issues"}
+          </p>
+        </div>
+      </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <Clock3 className="size-3.5" aria-hidden="true" />
-          <time dateTime={snapshot.observedAt} suppressHydrationWarning>
-            {formatSnapshotAge(snapshot.observedAt)}
+          <time dateTime={data.observedAt} suppressHydrationWarning>
+            {formatSnapshotAge(data.observedAt)}
           </time>
         </span>
         <span aria-live="polite">
-          {error ? "Refresh delayed" : snapshot.stale ? "Stale snapshot" : "Live"}
+          {error || (!snapshot?.data && !refreshing)
+            ? "Refresh delayed"
+            : !snapshot?.data
+              ? "Refreshing"
+              : snapshot.stale
+                ? "Stale snapshot"
+                : "Live"}
         </span>
       </div>
     </CardFrame>

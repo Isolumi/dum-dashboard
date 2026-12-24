@@ -126,6 +126,29 @@ describe("HomelabBentoCard", () => {
     expect(screen.getByRole("status", { name: "Status: Warning" })).toBeTruthy();
   });
 
+  it("restores only counts during a reload and failed refresh without claiming live health", async () => {
+    const view = await renderCard(overviewSnapshot());
+    const saved = JSON.parse(sessionStorage.getItem("dumq:v1:homelab-counts")!);
+    expect(saved.value).toEqual({
+      nodes: 2,
+      ready: 1,
+      workloads: 6,
+      healthy: 4,
+      issues: 1,
+      observedAt: OBSERVED_AT,
+    });
+    view.unmount();
+    const pending = deferred<OverviewSnapshot>();
+    getHomelabOverviewMock.mockReturnValueOnce(pending.promise);
+    await renderCard(null);
+    expect(screen.getByText("4 / 6")).toBeTruthy();
+    expect(screen.getByText("Refreshing")).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Status: Unknown" })).toBeTruthy();
+    await act(async () => pending.reject(new Error("temporary gateway failure")));
+    expect(screen.getByText("Refresh delayed")).toBeTruthy();
+    expect(screen.getByText("4 / 6")).toBeTruthy();
+  });
+
   it("summarizes the validated snapshot and links the whole card to /homelab", async () => {
     await renderCard(overviewSnapshot());
 

@@ -39,10 +39,12 @@ export function MoniesBentoCard({ tool: _tool, data: _data }: { tool: ToolEntry;
   const load = useCallback(async () => {
     const request = ++sequence.current;
     try {
-      const [page, freshSummary] = await Promise.all([
-        getMoniesExpenses({ data: { page: 1, pageSize: MAX_EXPENSES } }),
-        getMoniesSummary(),
-      ]);
+      const [page, freshSummary] = await cache.read(
+        Promise.all([
+          getMoniesExpenses({ data: { page: 1, pageSize: MAX_EXPENSES } }),
+          getMoniesSummary(),
+        ]),
+      );
       if (request !== sequence.current) return;
       const rows = page.items.slice(0, MAX_EXPENSES);
       cache.save({ expenses: rows, summary: freshSummary });

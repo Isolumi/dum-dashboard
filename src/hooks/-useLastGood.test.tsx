@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 describe("last good tab snapshot", () => {
-  it("restores confirmed empty results but rejects a different view or expired rows", () => {
+  it("keeps confirmed results past 30 minutes without restoring a different view", () => {
     vi.useFakeTimers();
     const restore = vi.fn();
     const useRows = (view: string) => useLastGood("List", "list", rows, restore, view);
@@ -27,7 +27,7 @@ describe("last good tab snapshot", () => {
     third.unmount();
     vi.advanceTimersByTime(30 * 60_000 + 1);
     renderHook(() => useRows("active"));
-    expect(restore).toHaveBeenCalledTimes(1);
+    expect(restore).toHaveBeenCalledTimes(2);
   });
 
   it("ignores corrupt or disabled storage and keeps live data usable", () => {
@@ -75,6 +75,38 @@ describe("last good tab snapshot", () => {
     act(() => result.current.first.save([]));
     expect(screen.getByRole("button", { name: "Stale data for Inbox" })).toBeTruthy();
     act(() => result.current.second.save([]));
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("keeps cached rows during a slow read, reports timeout and clears after retry", async () => {
+    vi.useFakeTimers();
+    const restore = vi.fn();
+    const first = renderHook(() => useLastGood("List", "list", rows, restore));
+    act(() => first.result.current.save(["confirmed"]));
+    first.unmount();
+    vi.advanceTimersByTime(60 * 60_000);
+    const { result } = renderHook(() => useLastGood("List", "list", rows, restore), {
+      wrapper: ({ children }) => (
+        <DashboardFreshness>
+          {children}
+          <FreshnessIndicator />
+        </DashboardFreshness>
+      ),
+    });
+    expect(restore).toHaveBeenCalledWith(["confirmed"]);
+    expect(screen.getByTitle("Stale")).toBeTruthy();
+    const load = result.current
+      .read(new Promise<string[]>(() => {}))
+      .catch(() => result.current.fail());
+    act(() => vi.advanceTimersByTime(500));
+    expect(screen.getByTitle("Refreshing")).toBeTruthy();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(25000);
+      await load;
+    });
+    expect(screen.getByTitle("Refresh failed")).toBeTruthy();
+    expect(result.current.hasData()).toBe(true);
+    act(() => result.current.save([]));
     expect(screen.queryByRole("button")).toBeNull();
   });
 
