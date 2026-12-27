@@ -25,7 +25,7 @@ function LayoutComponent() {
         </a>
         <AppSidebar />
         <SidebarInset className="min-w-0">
-          <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-2 backdrop-blur-sm sm:gap-3 sm:px-5">
+          <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-2 sm:gap-3 sm:px-5">
             <SidebarTrigger className="size-10 text-muted-foreground sm:size-8" />
             <span className="mr-1 hidden h-4 border-l sm:block" />
             <PageLocation />

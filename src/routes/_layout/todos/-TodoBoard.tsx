@@ -250,7 +250,7 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
       tabIndex={-1}
       className={cn(
         "@container/board flex flex-col gap-2",
-        compact && "max-h-[32rem] overflow-y-auto",
+        compact && "max-h-[clamp(40rem,85svh,56rem)] overflow-y-auto",
       )}
     >
       <span role="status" className="sr-only">
