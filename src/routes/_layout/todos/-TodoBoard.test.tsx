@@ -236,10 +236,12 @@ describe("TodoBoard", () => {
     },
   );
 
-  it("bounds scrolling in compact mode but leaves the full board unbounded", () => {
+  it("gives compact boards room to grow with the viewport and keeps full boards unbounded", () => {
     const { rerender } = render(<TodoBoard controller={makeController()} variant="compact" />);
 
-    expect(screen.getByRole("region", { name: /todo board/i }).className).toContain("max-h-");
+    expect(screen.getByRole("region", { name: /todo board/i }).className).toContain(
+      "max-h-[clamp(40rem,85svh,56rem)]",
+    );
     expect(screen.getByRole("region", { name: /todo board/i }).className).toContain(
       "overflow-y-auto",
     );
