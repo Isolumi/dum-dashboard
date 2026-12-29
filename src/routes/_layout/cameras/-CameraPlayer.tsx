@@ -73,7 +73,12 @@ export function CameraPlayer({
         data-testid="camera-player-frame"
         className="relative aspect-video overflow-hidden rounded-lg border border-border bg-muted"
       >
-        <div ref={hostRef} data-testid="camera-player-host" className="absolute inset-0" />
+        <div
+          ref={hostRef}
+          data-camera-host=""
+          data-testid="camera-player-host"
+          className="absolute inset-0"
+        />
         <div
           className={
             playbackState === "live"

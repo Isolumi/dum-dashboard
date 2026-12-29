@@ -1,3 +1,4 @@
+import { answerAgent, handoffId } from "#/lib/agent-handoff";
 import { Check, Copy, ExternalLink, KeyRound, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
@@ -39,7 +40,17 @@ export function ReconnectCodex() {
   const [status, setStatus] = useState<Status>({ state: "starting" });
   const [copy, setCopy] = useState<"idle" | "copied" | "manual">("idle");
   const [attempt, setAttempt] = useState(0);
+  const [handoff, setHandoff] = useState<string>();
+  useEffect(() => {
+    const sync = () => {
+      if (handoffId()) document.getElementById("reconnect-codex")?.focus();
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
   function start() {
+    setHandoff(handoffId());
     setStatus({ state: "starting" });
     setCopy("idle");
     setSession(sessionKey());
@@ -69,6 +80,10 @@ export function ReconnectCodex() {
           timer = setTimeout(() => poll(key, "status"), result.state === "starting" ? 700 : 2500);
         } else {
           try {
+            if (handoff)
+              void answerAgent({
+                data: { id: handoff, type: "codex", status: result.state },
+              }).catch(() => {});
             sessionStorage.removeItem(storageKey);
           } catch {
             /* Storage disabled. */
@@ -85,11 +100,24 @@ export function ReconnectCodex() {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [session, attempt]);
+  }, [session, attempt, handoff]);
+
+  function close() {
+    if (handoff && ["starting", "waiting", "offline"].includes(status.state))
+      void answerAgent({ data: { id: handoff, type: "codex", status: "declined" } }).catch(
+        () => {},
+      );
+    setSession(null);
+    setHandoff(undefined);
+  }
 
   return (
-    <Dialog open={session !== null} onOpenChange={(open) => (open ? start() : setSession(null))}>
-      <DialogTrigger render={<Button variant="outline" className="h-10 w-fit gap-2 px-3 sm:h-9" />}>
+    <Dialog open={session !== null} onOpenChange={(open) => (open ? start() : close())}>
+      <DialogTrigger
+        render={
+          <Button id="reconnect-codex" variant="outline" className="h-10 w-fit gap-2 px-3 sm:h-9" />
+        }
+      >
         <KeyRound aria-hidden />
         Reconnect Codex
       </DialogTrigger>
