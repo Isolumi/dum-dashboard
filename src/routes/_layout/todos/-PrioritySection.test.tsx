@@ -120,6 +120,41 @@ describe("PrioritySection", () => {
     expect(dndTestState.useDroppable).toHaveBeenCalledWith({ id: "priority-high-end" });
   });
 
+  it.each([
+    ["today", "Today"],
+    ["high", "High"],
+  ] as const)(
+    "leaves an empty %s preview closed while allowing inline creation",
+    (priority, label) => {
+      const props = {
+        priority,
+        label,
+        onCreate: vi.fn(),
+        onUpdate: vi.fn(),
+        onDelete: vi.fn(),
+        compact: true,
+        preview: true,
+      };
+      const { rerender } = render(<PrioritySection {...props} todos={[]} />);
+      const toggle = screen.getByRole("button", { name: label });
+      expect(toggle.hasAttribute("disabled")).toBe(true);
+      fireEvent.click(toggle);
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(screen.queryByRole("list")).toBeNull();
+      expect(screen.queryByText("No items")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Add todo to " + label }));
+      expect(screen.getByRole("textbox", { name: "New todo in " + label })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Cancel adding to " + label }));
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      rerender(<PrioritySection {...props} todos={[highTodo]} />);
+      expect(toggle.hasAttribute("disabled")).toBe(false);
+      expect(screen.getByText(highTodo.name)).toBeTruthy();
+      rerender(<PrioritySection {...props} todos={[]} />);
+      expect(screen.queryByText("No items")).toBeNull();
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    },
+  );
+
   it("keeps an empty section visible and available as a drop target", () => {
     render(
       <PrioritySection

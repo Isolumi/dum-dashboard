@@ -136,6 +136,8 @@ function PrioritySectionComponent({
   const AddIcon = adding ? X : Plus;
   const reducedMotion = useReducedMotion();
   const [open, setOpen] = useState(!preview || priority === "today" || priority === "tomorrow");
+  const emptyPreview = preview && todos.length === 0;
+  const expanded = open && !emptyPreview;
   const [all, setAll] = useState(false);
   const limit = priority === "today" ? 4 : priority === "tomorrow" ? 2 : Infinity;
   const rows = useMemo(
@@ -181,13 +183,18 @@ function PrioritySectionComponent({
         {preview ? (
           <button
             type="button"
-            aria-expanded={open}
+            disabled={emptyPreview}
+            aria-expanded={expanded}
             onClick={() => setOpen(!open)}
-            className="flex items-center gap-1.5 text-[13px] font-semibold hover:text-primary"
+            className="flex items-center gap-1.5 text-[13px] font-semibold enabled:hover:text-primary"
           >
             <ChevronRight
               aria-hidden
-              className={cn("size-3 text-muted-foreground", open && "rotate-90")}
+              className={cn(
+                "size-3 text-muted-foreground",
+                emptyPreview && "invisible",
+                expanded && "rotate-90",
+              )}
             />
             {label}
           </button>
@@ -236,7 +243,7 @@ function PrioritySectionComponent({
       )}
 
       {/* Todo rows */}
-      {open && (
+      {expanded && (
         <SortableContext items={todoIds} strategy={verticalListSortingStrategy}>
           <LazyMotion features={domAnimation}>
             <div
