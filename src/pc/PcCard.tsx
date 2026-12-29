@@ -125,11 +125,22 @@ export function PcCard() {
   const [message, setMessage] = useState("");
   const seq = useRef(0);
   const cache = useLastGood("lumilumi", "pc", pcSnapshot, setPc);
+  const disconnect = useCallback(() => {
+    // Invalidate in-flight reads as well as the currently displayed power action.
+    seq.current++;
+    setTicket(null);
+    setLive(false);
+    setConfirm(false);
+    setAck(false);
+  }, []);
   const load = useCallback(async () => {
+    if (!navigator.onLine) return disconnect();
     const id = ++seq.current;
     try {
       const { ticket, ...next } = await getPc();
       if (id !== seq.current) return;
+      if (!navigator.onLine) return disconnect();
+      if (next.state !== "online") setConfirm(false);
       setTicket(ticket);
       setLive(true);
       if (next.samples.length || next.state === "online") {
@@ -140,17 +151,24 @@ export function PcCard() {
       }
     } catch {
       if (id !== seq.current) return;
-      setTicket(null);
-      setLive(false);
+      disconnect();
       cache.fail();
     }
-  }, [cache]);
+  }, [cache, disconnect]);
   useEffect(() => {
+    window.addEventListener("offline", disconnect);
     void load();
     return () => {
       seq.current++;
+      window.removeEventListener("offline", disconnect);
     };
-  }, [load]);
+  }, [load, disconnect]);
+  useEffect(() => {
+    if (!ticket) return;
+    // Retire stale actions before the host ticket expires after a sleeping tab or stalled request.
+    const timer = setTimeout(disconnect, 40000);
+    return () => clearTimeout(timer);
+  }, [ticket, disconnect]);
   usePollingRefresh(() => (sending ? undefined : load()), pc?.state === "offline" ? 25000 : 10000, {
     skipWhilePending: true,
   });
@@ -161,6 +179,7 @@ export function PcCard() {
   const wake = state === "offline";
   async function send(action: "wake" | "shutdown") {
     if (
+      !navigator.onLine ||
       !ticket ||
       sending ||
       (action === "shutdown" && (!confirm || state !== "online" || (warning && !ack)))
