@@ -31,10 +31,14 @@ import type { Todo } from "#/lib/database.types";
 import { cn } from "#/lib/utils";
 import { AddTodoRow } from "./-AddTodoRow";
 import { PrioritySection } from "./-PrioritySection";
-import { findTodoSection, getTodoSectionTargetId, moveTodoPreview } from "./-todoDrag";
+import {
+  findTodoSection,
+  getTargetSection,
+  getTodoSectionTargetId,
+  moveTodoPreview,
+} from "./-todoDrag";
 import type { TodoGroups } from "./-todoDrag";
 import { TODO_SECTION_LABELS, TODO_SECTION_ORDER } from "./-todoUtils";
-import type { TodoSection } from "./-todoUtils";
 import type { TodoController } from "./-useTodoController";
 
 export interface TodoBoardProps {
@@ -58,19 +62,12 @@ function TodoBoardSkeleton({ compact }: { compact: boolean }) {
 }
 
 function cloneGroups(groups: TodoGroups): TodoGroups {
-  return { today: [...groups.today], high: [...groups.high], low: [...groups.low] };
-}
-
-function getDropSection(groups: TodoGroups, overId: string): TodoSection | null {
-  const todoSection = findTodoSection(groups, overId);
-  if (todoSection) return todoSection;
-
-  const section = /^(?:section-(today)|priority-(high|low))(?:-end)?$/.exec(overId);
-  return section?.[1] === "today"
-    ? "today"
-    : section?.[2] === "high" || section?.[2] === "low"
-      ? section[2]
-      : null;
+  return {
+    tomorrow: [...groups.tomorrow],
+    today: [...groups.today],
+    high: [...groups.high],
+    low: [...groups.low],
+  };
 }
 
 function isBelowTarget({ active, over }: DragOverEvent | DragEndEvent): boolean {
@@ -111,6 +108,11 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
     }),
   );
   const displayedGroups = previewGroups ?? controller.grouped;
+  const autoPlanned = new Set(
+    [...controller.grouped.today, ...controller.grouped.tomorrow]
+      .filter((t) => !t.today_date)
+      .map((t) => t.id),
+  );
   const activeTodo = activeId
     ? (controller.todos.find((todo) => todo.id === activeId) ?? null)
     : null;
@@ -121,7 +123,7 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
       let overId = getFirstCollision(collisions, "id");
 
       if (overId !== null) {
-        const section = getDropSection(displayedGroups, String(overId));
+        const section = getTargetSection(displayedGroups, String(overId));
         if (section && String(overId) === getTodoSectionTargetId(section)) {
           const sectionIds = new Set(displayedGroups[section].map((todo) => todo.id));
           if (sectionIds.size > 0) {
@@ -164,7 +166,7 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
   function handleDragStart({ active }: DragStartEvent) {
     const id = String(active.id);
     if (!controller.todos.some((todo) => todo.id === id)) return;
-    if (controller.grouped.today.some((todo) => todo.id === id && !todo.today_date)) return;
+    if (autoPlanned.has(id)) return;
 
     const initial = cloneGroups(controller.grouped);
     initialGroupsRef.current = initial;
@@ -201,7 +203,7 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
     const overId = String(over.id);
     const sourcePriority = findTodoSection(initial, activeId);
     const currentPriority = findTodoSection(finalGroups, activeId);
-    const targetPriority = getDropSection(finalGroups, overId);
+    const targetPriority = getTargetSection(finalGroups, overId);
 
     if (!sourcePriority || !currentPriority || !targetPriority) {
       finishDrag();
@@ -291,12 +293,11 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
                   priority={priority}
                   label={TODO_SECTION_LABELS[priority]}
                   todos={displayedGroups[priority]}
+                  onCreate={controller.create}
                   onUpdate={controller.update}
                   onDelete={controller.remove}
                   isPending={(id) => controller.pendingIds.has(id)}
-                  isDragDisabled={(id) =>
-                    controller.grouped.today.some((todo) => todo.id === id && !todo.today_date)
-                  }
+                  isDragDisabled={(id) => autoPlanned.has(id)}
                   animateRemoval={!activeId}
                 />
               ))}

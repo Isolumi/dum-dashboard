@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   maybeSingleMock: vi.fn(),
   neqMock: vi.fn(),
   notMock: vi.fn(),
+  lteMock: vi.fn(),
   orderMock: vi.fn(),
   rpcMock: vi.fn(),
   selectMock: vi.fn(),
@@ -52,6 +53,10 @@ const query = {
   },
   neq(column: string, value: unknown) {
     mocks.neqMock(column, value);
+    return query;
+  },
+  lte(column: string, value: string) {
+    mocks.lteMock(column, value);
     return query;
   },
   not(column: string, operator: string, value: unknown) {
@@ -111,6 +116,7 @@ const {
   listTodoRecords,
   moveTodoRecord,
   moveTodoRecordToSectionEnd,
+  planTodoRecord,
   reorderTodoRecords,
   updateTodoRecord,
 } = await import("./todo.domain");
@@ -267,10 +273,13 @@ describe("listTodoRecords", () => {
     expect(mocks.neqMock).not.toHaveBeenCalled();
   });
 
-  it("filters Today by a non-null today_date", async () => {
+  it("excludes Tomorrow from the tool API Today filter", async () => {
     await listTodoRecords({ section: "today" });
 
-    expect(mocks.notMock).toHaveBeenCalledWith("today_date", "is", null);
+    expect(mocks.lteMock).toHaveBeenCalledWith(
+      "today_date",
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    );
   });
 
   it.each(["high", "low"] as const)(
@@ -323,6 +332,38 @@ describe("todo record operations", () => {
       message: "Todo service unavailable",
     });
     expect((error as Error).message).not.toContain("private database detail");
+  });
+
+  it("saves a plan independently of the deadline, including the last minute of the year", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2027-01-01T04:59:00Z"));
+      mocks.maybeSingleMock.mockResolvedValueOnce({ data: null, error: null });
+      mocks.singleMock.mockResolvedValueOnce({ data: makeTodo(TODO_ID, "low"), error: null });
+      await createTodoRecord(
+        CreateTodoSchema.parse({ name: "Plan", plan: "tomorrow", due_date: "2027-02-10" }),
+      );
+      expect(mocks.insertMock).toHaveBeenCalledWith(
+        expect.objectContaining({ today_date: "2027-01-01", due_date: "2027-02-10" }),
+      );
+      expect(mocks.insertMock.mock.calls[0][0]).not.toHaveProperty("plan");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("rejects a conflicting schedule change without overwriting the task", async () => {
+    mocks.maybeSingleMock.mockResolvedValueOnce({ data: null, error: null });
+    await expect(
+      planTodoRecord({
+        id: TODO_ID,
+        plan: "tomorrow",
+        expected_date: null,
+        expected_priority: "low",
+        order: 0,
+      }),
+    ).rejects.toMatchObject({ code: "conflict" });
+    expect(mocks.isMock).toHaveBeenCalledWith("today_date", null);
+    expect(mocks.updateMock.mock.calls[0][0]).not.toHaveProperty("due_date");
   });
 
   it("creates a normalized todo after the last priority order", async () => {

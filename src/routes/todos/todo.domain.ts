@@ -1,4 +1,5 @@
 import { listChanged } from "#/lib/listChanges.server";
+import { getPlanningDays, getTorontoDateKey } from "./-todoDates";
 import type { z } from "zod";
 
 import type { Todo } from "#/lib/database.types";
@@ -6,6 +7,7 @@ import { getSupabaseAdmin } from "#/lib/supabase-admin";
 import {
   CreateTodoSchema,
   MoveTodoSchema,
+  PlanTodoSchema,
   ReorderTodosSchema,
   TODO_COLUMNS,
   type TodoListFilters,
@@ -67,7 +69,7 @@ export async function listTodoRecords(filters: TodoListFilters = {}): Promise<To
   if (status === "complete") query = query.eq("status", "complete");
 
   if (filters.section === "today") {
-    query = query.not("today_date", "is", null);
+    query = query.lte("today_date", getTorontoDateKey());
   } else if (filters.section) {
     query = query.is("today_date", null).eq("priority", filters.section);
   }
@@ -97,7 +99,7 @@ export async function getTodoRecord(id: string): Promise<Todo> {
 
 export async function createTodoRecord(input: z.infer<typeof CreateTodoSchema>): Promise<Todo> {
   const admin = getSupabaseAdmin();
-  const todoFields = normalizeCreateTodoFields(input);
+  const { plan, ...todoFields } = normalizeCreateTodoFields(input);
   const { data: maxRow, error: maxError } = await admin
     .from("todos")
     .select("sort_order")
@@ -110,10 +112,34 @@ export async function createTodoRecord(input: z.infer<typeof CreateTodoSchema>):
   const sort_order = maxRow ? maxRow.sort_order + 1 : 0;
   const { data, error } = await admin
     .from("todos")
-    .insert({ ...todoFields, sort_order })
+    .insert({
+      ...todoFields,
+      sort_order,
+      ...(plan ? { today_date: getPlanningDays()[plan], today_sort_order: sort_order } : {}),
+    })
     .select(TODO_COLUMNS)
     .single();
   if (error) throwDatabaseError(error);
+  listChanged("todos");
+  return data;
+}
+
+// Both planning days use the existing dated list. Compare the previous
+// placement so an old browser tab cannot overwrite another move.
+export async function planTodoRecord(input: z.infer<typeof PlanTodoSchema>): Promise<Todo> {
+  let query = getSupabaseAdmin()
+    .from("todos")
+    .update({ today_date: getPlanningDays()[input.plan], today_sort_order: input.order })
+    .eq("id", input.id)
+    .eq("priority", input.expected_priority)
+    .neq("status", "complete");
+  query =
+    input.expected_date === null
+      ? query.is("today_date", null)
+      : query.eq("today_date", input.expected_date);
+  const { data, error } = await query.select(TODO_COLUMNS).maybeSingle();
+  if (error) throwDatabaseError(error);
+  if (!data) throw new TodoDomainError("conflict");
   listChanged("todos");
   return data;
 }
@@ -253,6 +279,15 @@ export async function moveTodoRecordToSectionEnd(id: string, target: TodoSection
   if (!current) throw new TodoDomainError("not_found");
 
   const source = todoSection(current);
+  if (target === "today" && current.today_date && current.today_date > getTorontoDateKey()) {
+    return planTodoRecord({
+      id,
+      plan: "today",
+      expected_date: current.today_date,
+      expected_priority: current.priority,
+      order: current.today_sort_order ?? 0,
+    });
+  }
   if (source === target) return current;
 
   const source_ids = todoIdsInSection(todos, source, id);

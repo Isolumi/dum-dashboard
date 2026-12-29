@@ -2,29 +2,30 @@ import type { TodoGroups, TodoSection } from "./-todoUtils";
 
 export type { TodoGroups } from "./-todoUtils";
 
-const SECTION_TARGET_PATTERN = /^(?:section-(today)|priority-(high|low))(?:-end)?$/;
+const SECTION_TARGET_PATTERN = /^(?:section-(today|tomorrow)|priority-(high|low))(?:-end)?$/;
 
 export function findTodoSection(groups: TodoGroups, id: string): TodoSection | null {
+  if (groups.tomorrow.some((todo) => todo.id === id)) return "tomorrow";
   if (groups.today.some((todo) => todo.id === id)) return "today";
   if (groups.high.some((todo) => todo.id === id)) return "high";
   if (groups.low.some((todo) => todo.id === id)) return "low";
   return null;
 }
 
-function getTargetSection(groups: TodoGroups, overId: string): TodoSection | null {
+export function getTargetSection(groups: TodoGroups, overId: string): TodoSection | null {
   const todoSection = findTodoSection(groups, overId);
   if (todoSection) return todoSection;
 
   const match = SECTION_TARGET_PATTERN.exec(overId);
-  return match?.[1] === "today"
-    ? "today"
+  return match?.[1] === "today" || match?.[1] === "tomorrow"
+    ? match[1]
     : match?.[2] === "high" || match?.[2] === "low"
       ? match[2]
       : null;
 }
 
 export function getTodoSectionTargetId(section: TodoSection, trailing = false): string {
-  return `${section === "today" ? "section" : "priority"}-${section}${trailing ? "-end" : ""}`;
+  return `${section === "today" || section === "tomorrow" ? "section" : "priority"}-${section}${trailing ? "-end" : ""}`;
 }
 
 export function moveTodoPreview(
@@ -62,7 +63,7 @@ export function moveTodoPreview(
   nextTargetWithActive.splice(
     targetIndex,
     0,
-    targetSection === "today"
+    targetSection === "today" || targetSection === "tomorrow"
       ? activeTodo
       : { ...activeTodo, priority: targetSection, today_date: null, today_sort_order: null },
   );

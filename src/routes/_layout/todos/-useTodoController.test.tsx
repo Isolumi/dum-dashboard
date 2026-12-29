@@ -10,6 +10,7 @@ import {
   deleteTodo,
   getTodos,
   moveTodo,
+  planTodo,
   reorderTodos,
   updateTodo,
 } from "#/routes/todos/todos.functions";
@@ -20,6 +21,7 @@ vi.mock("#/routes/todos/todos.functions", () => ({
   deleteTodo: vi.fn(),
   getTodos: vi.fn(),
   moveTodo: vi.fn(),
+  planTodo: vi.fn(),
   reorderTodos: vi.fn(),
   updateTodo: vi.fn(),
 }));
@@ -129,12 +131,78 @@ describe("useTodoController", () => {
       expect(result.current.grouped.today.map((todo) => todo.id)).toEqual(["moving"]);
     },
   );
+  it("rolls over at midnight without writes or polling on the fall DST weekend", async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-02T04:59:59.999Z"));
+    const manual = makeTodo({ today_date: "2026-11-02" });
+    const { result } = renderHook(() => useTodoController([manual]));
+    expect(result.current.grouped.tomorrow).toEqual([manual]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(result.current.grouped.today).toEqual([manual]);
+    expect(result.current.grouped.tomorrow).toEqual([]);
+    expect(getTodos).not.toHaveBeenCalled();
+    expect(planTodo).not.toHaveBeenCalled();
+    expect(updateTodo).not.toHaveBeenCalled();
+  });
+
+  it("keeps both planned days in the saved order when reordering Tomorrow", async () => {
+    const current = makeTodo({ id: "now", today_date: "2026-07-01", today_sort_order: 0 });
+    const one = makeTodo({ id: "one", today_date: "2026-07-02", today_sort_order: 1 });
+    const two = makeTodo({ id: "two", today_date: "2026-07-02", today_sort_order: 2 });
+    const { result } = renderHook(() => useTodoController([current, one, two]));
+    await act(async () => result.current.reorder("tomorrow", ["two", "one"]));
+    expect(result.current.grouped.tomorrow.map((t) => t.id)).toEqual(["two", "one"]);
+    expect(result.current.grouped.today[0].id).toBe("now");
+    expect(reorderTodos).toHaveBeenCalledWith({
+      data: {
+        section: "today",
+        expected_ids: ["now", "one", "two"],
+        ordered_ids: ["two", "one", "now"],
+      },
+    });
+  });
+
+  it("moves a planned item between days without changing its deadline or priority", async () => {
+    const original = makeTodo({
+      today_date: "2026-07-01",
+      due_date: "2026-07-11",
+      today_sort_order: 0,
+    });
+    const next = { ...original, today_date: "2026-07-02" };
+    vi.mocked(planTodo).mockResolvedValueOnce(next).mockResolvedValueOnce(original);
+    const { result } = renderHook(() => useTodoController([original]));
+    await act(async () => result.current.move(original.id, "tomorrow", 0));
+    expect(result.current.grouped.tomorrow).toEqual([next]);
+    expect(planTodo).toHaveBeenCalledWith({
+      data: {
+        id: original.id,
+        plan: "tomorrow",
+        expected_date: original.today_date,
+        expected_priority: "high",
+        order: 0,
+      },
+    });
+    await act(async () => result.current.move(original.id, "today", 0));
+    expect(result.current.grouped.today).toEqual([original]);
+  });
+  it("restores the saved priority after a failed drop into Tomorrow", async () => {
+    const row = makeTodo();
+    vi.mocked(planTodo).mockRejectedValueOnce(new Error("offline"));
+    const { result } = renderHook(() => useTodoController([row]));
+    await act(async () => result.current.move(row.id, "tomorrow", 0));
+    expect(result.current.grouped.high).toEqual([row]);
+    expect(result.current.grouped.tomorrow).toEqual([]);
+    expect(result.current.mutationError).toBeTruthy();
+  });
   it("refreshes the time window on focus without a successful fetch", () => {
     vi.setSystemTime(new Date("2026-09-17T16:00:00Z"));
     const due = makeTodo({ due_date: "2026-09-19T17:00:00Z", due_date_has_time: true });
     const { result } = renderHook(() => useTodoController([due]));
     expect(result.current.grouped.high).toEqual([due]);
-    vi.setSystemTime(new Date("2026-09-17T17:00:00Z"));
+    vi.setSystemTime(new Date("2026-09-19T04:00:00Z"));
     act(() => window.dispatchEvent(new Event("focus")));
     expect(result.current.grouped.today).toEqual([due]);
     expect(getTodos).not.toHaveBeenCalled();
@@ -142,7 +210,7 @@ describe("useTodoController", () => {
 
   it("changes automatic membership optimistically, retaining priority and manual Today selection", async () => {
     vi.setSystemTime(new Date("2026-09-17T16:00:00Z"));
-    const due = makeTodo({ due_date: "2026-09-18T16:00:00Z", due_date_has_time: true });
+    const due = makeTodo({ due_date: "2026-09-17T16:00:00Z", due_date_has_time: true });
     const saving = deferred<Todo>();
     vi.mocked(updateTodo).mockReturnValue(saving.promise);
     const { result } = renderHook(() => useTodoController([due]));
@@ -163,7 +231,7 @@ describe("useTodoController", () => {
     vi.setSystemTime(new Date("2026-09-17T16:00:00Z"));
     const automatic = makeTodo({
       id: "automatic",
-      due_date: "2026-09-18T16:00:00Z",
+      due_date: "2026-09-17T16:00:00Z",
       due_date_has_time: true,
     });
     const manual = makeTodo({ id: "manual", today_date: "2026-09-17", today_sort_order: 0 });
@@ -188,16 +256,16 @@ describe("useTodoController", () => {
   it("updates Today when time passes even if background requests fail, and freezes grouping while dragging", async () => {
     vi.useRealTimers();
     vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-09-17T16:00:00Z"));
+    vi.setSystemTime(new Date("2026-09-18T03:59:58Z"));
     vi.mocked(getTodos).mockRejectedValue(new Error("offline"));
-    const due = makeTodo({ due_date: "2026-09-19T16:00:03Z", due_date_has_time: true });
+    const due = makeTodo({ due_date: "2026-09-18T16:00:03Z", due_date_has_time: true });
     const { result } = renderHook(() => useTodoController([due]));
-    expect(result.current.grouped.high).toEqual([due]);
+    expect(result.current.grouped.tomorrow).toEqual([due]);
     act(() => result.current.setDragging(true));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
-    expect(result.current.grouped.high).toEqual([due]);
+    expect(result.current.grouped.tomorrow).toEqual([due]);
     act(() => result.current.setDragging(false));
     expect(result.current.grouped.today).toEqual([due]);
     expect(getTodos).not.toHaveBeenCalled();
@@ -212,7 +280,7 @@ describe("useTodoController", () => {
     vi.setSystemTime(new Date("2026-09-17T16:00:00Z"));
     const automatic = makeTodo({
       id: "automatic",
-      due_date: "2026-09-18T16:00:00Z",
+      due_date: "2026-09-17T16:00:00Z",
       due_date_has_time: true,
     });
     const { result } = renderHook(() => useTodoController([automatic]));
@@ -225,7 +293,7 @@ describe("useTodoController", () => {
     vi.setSystemTime(new Date("2026-09-17T16:00:00Z"));
     const automatic = makeTodo({
       id: "automatic",
-      due_date: "2026-09-18T16:00:00Z",
+      due_date: "2026-09-17T16:00:00Z",
       due_date_has_time: true,
     });
     const first = makeTodo({ id: "first", today_date: "2026-09-17", today_sort_order: 0 });
@@ -252,7 +320,7 @@ describe("useTodoController", () => {
     const automatic = makeTodo({
       id: "automatic",
       sort_order: 0,
-      due_date: "2026-09-18T16:00:00Z",
+      due_date: "2026-09-17T16:00:00Z",
       due_date_has_time: true,
     });
     const first = makeTodo({ id: "first", sort_order: 1 });
