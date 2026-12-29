@@ -4,6 +4,6 @@
   "icons": [{ "src": "/favicon.ico", "sizes": "16x16", "type": "image/x-icon" }],
   "start_url": "/",
   "display": "standalone",
-  "theme_color": "#111218",
-  "background_color": "#111218"
+  "theme_color": "#0a0a0a",
+  "background_color": "#0a0a0a"
 }
