@@ -124,7 +124,7 @@ describe("PrioritySection", () => {
     ["today", "Today"],
     ["high", "High"],
   ] as const)(
-    "leaves an empty %s preview closed while allowing inline creation",
+    "shows only the %s label, count and add control for an empty overview section",
     (priority, label) => {
       const props = {
         priority,
@@ -133,25 +133,24 @@ describe("PrioritySection", () => {
         onUpdate: vi.fn(),
         onDelete: vi.fn(),
         compact: true,
-        preview: true,
+        overview: true,
       };
       const { rerender } = render(<PrioritySection {...props} todos={[]} />);
-      const toggle = screen.getByRole("button", { name: label });
-      expect(toggle.hasAttribute("disabled")).toBe(true);
-      fireEvent.click(toggle);
-      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(screen.getByText(label)).toBeTruthy();
+      expect(screen.getByText("(0)")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: label })).toBeNull();
       expect(screen.queryByRole("list")).toBeNull();
       expect(screen.queryByText("No items")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Add todo to " + label }));
       expect(screen.getByRole("textbox", { name: "New todo in " + label })).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Cancel adding to " + label }));
-      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(screen.queryByRole("list")).toBeNull();
       rerender(<PrioritySection {...props} todos={[highTodo]} />);
-      expect(toggle.hasAttribute("disabled")).toBe(false);
+      expect(screen.getByText("(1)")).toBeTruthy();
       expect(screen.getByText(highTodo.name)).toBeTruthy();
       rerender(<PrioritySection {...props} todos={[]} />);
       expect(screen.queryByText("No items")).toBeNull();
-      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(screen.queryByRole("list")).toBeNull();
     },
   );
 
@@ -173,26 +172,29 @@ describe("PrioritySection", () => {
   });
 });
 
-it.each([
-  ["today", 4],
-  ["tomorrow", 2],
-] as const)("previews %s and expands the full ordered list", (priority, count) => {
-  const todos = Array.from({ length: 7 }, (_, index) => ({
-    ...highTodo,
-    name: "task " + index,
-    id: String(index),
-  }));
-  render(
-    <PrioritySection
-      preview
-      priority={priority}
-      todos={todos}
-      label={priority}
-      onUpdate={vi.fn()}
-      onDelete={vi.fn()}
-    />,
-  );
-  expect(screen.getAllByRole("listitem")).toHaveLength(count);
-  fireEvent.click(screen.getByText("Show " + (7 - count) + " more"));
-  expect(screen.getAllByRole("listitem")).toHaveLength(7);
-});
+it.each(["today", "tomorrow", "high", "low"] as const)(
+  "always shows every %s task in order on Overview",
+  (priority) => {
+    const todos = Array.from({ length: 7 }, (_, index) => ({
+      ...highTodo,
+      name: "task " + index,
+      id: String(index),
+    }));
+    render(
+      <PrioritySection
+        overview
+        compact
+        priority={priority}
+        todos={todos}
+        label={priority}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: priority })).toBeNull();
+    expect(screen.queryByText(/Show (less|\d+ more)/)).toBeNull();
+    expect(screen.getAllByRole("listitem").map((row) => row.textContent)).toEqual(
+      todos.map((todo) => todo.name),
+    );
+  },
+);

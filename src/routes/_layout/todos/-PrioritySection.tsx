@@ -1,4 +1,4 @@
-import { Plus, X, ChevronRight } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { memo, useMemo, useEffect, useRef, useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -29,7 +29,7 @@ export interface PrioritySectionProps {
   onUpdate: TodoRowProps["onUpdate"];
   onDelete: TodoRowProps["onDelete"];
   compact?: boolean;
-  preview?: boolean;
+  overview?: boolean;
   isPending?: (id: string) => boolean;
   isDragDisabled?: (id: string) => boolean;
   animateRemoval?: boolean;
@@ -126,7 +126,7 @@ function PrioritySectionComponent({
   onUpdate,
   onDelete,
   compact = false,
-  preview = false,
+  overview = false,
   isPending,
   isDragDisabled,
   animateRemoval = true,
@@ -135,26 +135,8 @@ function PrioritySectionComponent({
   const trigger = useRef<HTMLButtonElement>(null);
   const AddIcon = adding ? X : Plus;
   const reducedMotion = useReducedMotion();
-  const [open, setOpen] = useState(!preview || priority === "today" || priority === "tomorrow");
-  const emptyPreview = preview && todos.length === 0;
-  const expanded = open && !emptyPreview;
-  const [all, setAll] = useState(false);
-  const limit = priority === "today" ? 4 : priority === "tomorrow" ? 2 : Infinity;
-  const rows = useMemo(
-    () => (!preview || all ? todos : todos.slice(0, limit)),
-    [preview, all, todos, limit],
-  );
-  const todoIds = useMemo(() => rows.map((t) => t.id), [rows]);
+  const todoIds = useMemo(() => todos.map((todo) => todo.id), [todos]);
   const hasPendingTodo = todos.some((todo) => isPending?.(todo.id));
-  const pendingOutsidePreview =
-    hasPendingTodo && (!open || todos.slice(rows.length).some((todo) => isPending?.(todo.id)));
-  // Reveal optimistic additions and moves, including the board-wide add field.
-  useEffect(() => {
-    if (preview && pendingOutsidePreview) {
-      setOpen(true);
-      setAll(true);
-    }
-  }, [preview, pendingOutsidePreview]);
   const { setNodeRef: setDroppableNodeRef } = useDroppable({
     id: getTodoSectionTargetId(priority),
   });
@@ -170,45 +152,25 @@ function PrioritySectionComponent({
       className={cn(
         "flex flex-col",
         compact ? "gap-0.5" : "gap-1",
-        preview && "border-b border-border/60 pb-1 last:border-none",
+        overview && "border-b border-border/60 pb-1 last:border-none",
       )}
     >
       {/* Section header */}
       <div
         className={cn(
           "flex items-center",
-          preview ? "gap-1 px-2 pt-1" : compact ? "gap-1 pr-2 pl-5 pt-1" : "gap-2 px-4 pt-2 pb-1",
+          overview ? "gap-1 px-2 pt-1" : compact ? "gap-1 pr-2 pl-5 pt-1" : "gap-2 px-4 pt-2 pb-1",
         )}
       >
-        {preview ? (
-          <button
-            type="button"
-            disabled={emptyPreview}
-            aria-expanded={expanded}
-            onClick={() => setOpen(!open)}
-            className="flex items-center gap-1.5 text-[13px] font-semibold enabled:hover:text-primary"
-          >
-            <ChevronRight
-              aria-hidden
-              className={cn(
-                "size-3 text-muted-foreground",
-                emptyPreview && "invisible",
-                expanded && "rotate-90",
-              )}
-            />
-            {label}
-          </button>
-        ) : (
-          <span
-            className={cn(
-              "font-semibold",
-              compact ? "text-[13px]" : "text-sm",
-              SECTION_LABEL_STYLES[priority],
-            )}
-          >
-            {label}
-          </span>
-        )}
+        <span
+          className={cn(
+            "font-semibold",
+            compact ? "text-[13px]" : "text-sm",
+            overview ? "text-foreground" : SECTION_LABEL_STYLES[priority],
+          )}
+        >
+          {label}
+        </span>
         <span className="ml-1 text-xs tabular-nums text-muted-foreground">({todos.length})</span>
         {onCreate && (
           <button
@@ -217,13 +179,7 @@ function PrioritySectionComponent({
             aria-label={adding ? `Cancel adding to ${label}` : `Add todo to ${label}`}
             aria-expanded={adding}
             title={adding ? "Cancel" : `Add todo to ${label}`}
-            onClick={() => {
-              if (!adding) {
-                setOpen(true);
-                setAll(true);
-              }
-              setAdding(!adding);
-            }}
+            onClick={() => setAdding(!adding)}
             className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent aria-expanded:text-primary [@media(pointer:coarse)]:size-10"
           >
             <AddIcon aria-hidden className="size-4" />
@@ -243,7 +199,7 @@ function PrioritySectionComponent({
       )}
 
       {/* Todo rows */}
-      {expanded && (
+      {(!overview || todos.length > 0) && (
         <SortableContext items={todoIds} strategy={verticalListSortingStrategy}>
           <LazyMotion features={domAnimation}>
             <div
@@ -267,7 +223,7 @@ function PrioritySectionComponent({
                 </m.p>
               )}
               <AnimatePresence initial={false} custom={animateRemoval}>
-                {rows.map((todo) => (
+                {todos.map((todo) => (
                   <AnimatedTodoRow
                     key={todo.id}
                     todo={todo}
@@ -292,15 +248,6 @@ function PrioritySectionComponent({
                 isTrailingDropTargetActive && "bg-accent",
               )}
             />
-          )}
-          {preview && todos.length > limit && (
-            <button
-              type="button"
-              onClick={() => setAll(!all)}
-              className="mb-2 ml-12 self-start text-xs text-primary hover:underline"
-            >
-              {all ? "Show less" : `Show ${todos.length - limit} more`}
-            </button>
           )}
         </SortableContext>
       )}
