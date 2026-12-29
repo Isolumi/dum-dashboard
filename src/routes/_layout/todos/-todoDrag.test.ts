@@ -22,7 +22,18 @@ describe("todo drag preview", () => {
   const first = makeTodo("first", "high", 0);
   const second = makeTodo("second", "high", 1);
   const low = makeTodo("low", "low", 0);
-  const groups = { today: [], high: [first, second], low: [low] };
+  const groups = { tomorrow: [], today: [], high: [first, second], low: [low] };
+
+  it("previews tomorrow and today without replacing priority or deadline", () => {
+    const row = { ...first, due_date: "2027-01-05" };
+    const tomorrow = moveTodoPreview({ ...groups, high: [row] }, row.id, "section-tomorrow", false);
+    expect(tomorrow.tomorrow).toEqual([row]);
+    expect(tomorrow.high).toEqual([]);
+    expect(findTodoSection(tomorrow, row.id)).toBe("tomorrow");
+    const today = moveTodoPreview(tomorrow, row.id, "section-today-end", false);
+    expect(today.tomorrow).toEqual([]);
+    expect(today.today).toEqual([row]);
+  });
 
   it("previews moving a todo into Today without changing its saved priority", () => {
     const next = moveTodoPreview(groups, first.id, "section-today", false);

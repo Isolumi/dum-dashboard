@@ -25,7 +25,17 @@ function inferDueDateHasTime(value: string | null | undefined): boolean {
   return value ? !DATE_ONLY_PATTERN.test(value) : false;
 }
 
+const PlanSchema = z.enum(["today", "tomorrow"]);
+export const PlanTodoSchema = z.strictObject({
+  id: z.string().uuid(),
+  plan: PlanSchema,
+  expected_date: z.string().date().nullable(),
+  expected_priority: z.enum(["high", "low"]),
+  order: z.number().int().min(0).max(2147483647),
+});
+
 export const CreateTodoSchema = z.object({
+  plan: PlanSchema.optional(),
   name: z.string().trim().min(1).max(200),
   priority: z.enum(["high", "low"] as const).default("low"),
   status: z.enum(["not_started", "started", "complete"] as const).default("not_started"),

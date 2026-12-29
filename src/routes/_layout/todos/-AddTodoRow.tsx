@@ -4,20 +4,20 @@ import { Plus } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { cn } from "#/lib/utils";
+import { formatTodoDueDate } from "./-todoDueDate";
+import { TODO_SECTION_LABELS, type TodoSection } from "./-todoUtils";
+import type { TodoCreateFields } from "./-useTodoController";
 import { TodoDueDatePicker } from "./-TodoDueDatePicker";
 
 export interface AddTodoRowProps {
-  onCreate: (fields: {
-    name: string;
-    priority: "high" | "low";
-    due_date: string | null;
-    due_date_has_time: boolean;
-  }) => void;
+  onCreate: (fields: TodoCreateFields) => void;
   compact?: boolean;
+  section?: TodoSection;
+  onClose?: () => void;
 }
 
-function AddTodoRowComponent({ onCreate, compact = false }: AddTodoRowProps) {
-  const [isExpanded, setIsExpanded] = useState(false);
+function AddTodoRowComponent({ onCreate, compact = false, section, onClose }: AddTodoRowProps) {
+  const [isExpanded, setIsExpanded] = useState(Boolean(section));
   const [name, setName] = useState("");
   const [dueDate, setDueDate] = useState<string | null>(null);
   const [dueDateHasTime, setDueDateHasTime] = useState(false);
@@ -38,14 +38,16 @@ function AddTodoRowComponent({ onCreate, compact = false }: AddTodoRowProps) {
     setDueDate(null);
     setDueDateHasTime(false);
     setIsExpanded(false);
-  }, []);
+    onClose?.();
+  }, [onClose]);
 
   const handleSubmit = useCallback(
     (again = false) => {
       if (name.trim().length === 0) return;
       onCreate({
         name: name.trim(),
-        priority: "low",
+        priority: section === "high" ? "high" : "low",
+        ...(section === "today" || section === "tomorrow" ? { plan: section } : {}),
         due_date: dueDate,
         due_date_has_time: dueDateHasTime,
       });
@@ -55,7 +57,7 @@ function AddTodoRowComponent({ onCreate, compact = false }: AddTodoRowProps) {
         setDueDateHasTime(false);
       } else resetForm();
     },
-    [name, dueDate, dueDateHasTime, onCreate, resetForm],
+    [name, dueDate, section, dueDateHasTime, onCreate, resetForm],
   );
 
   if (!isExpanded) {
@@ -124,19 +126,20 @@ function AddTodoRowComponent({ onCreate, compact = false }: AddTodoRowProps) {
               resetForm();
             }
           }}
-          placeholder="Todo name..."
+          placeholder={section ? `Add to ${TODO_SECTION_LABELS[section]}…` : "Todo name..."}
           autoFocus
           className={cn(
             "h-9 flex-1 rounded-lg border border-input/40 bg-input/20 px-3 shadow-none transition-colors motion-reduce:transition-none placeholder:text-muted-foreground/60 focus-visible:border-muted-foreground/70 focus-visible:bg-input/30 focus-visible:ring-1 focus-visible:ring-muted-foreground/30",
             compact ? "text-sm" : "text-base",
           )}
-          aria-label="New todo name"
+          aria-label={section ? `New todo in ${TODO_SECTION_LABELS[section]}` : "New todo name"}
         />
 
         <div className="w-11 shrink-0">
           <TodoDueDatePicker
             presentation="dialog"
             value={dueDate}
+            hasTime={dueDateHasTime}
             onChange={(value, hasTime) => {
               setDueDate(value);
               setDueDateHasTime(hasTime);
@@ -152,7 +155,10 @@ function AddTodoRowComponent({ onCreate, compact = false }: AddTodoRowProps) {
         </Button>
       </div>
       <div className="flex items-center justify-between gap-2 px-3 pb-1.5 text-xs text-muted-foreground">
-        <span className="hidden sm:inline">Shift + Enter to add another</span>
+        {dueDate && (
+          <span className="text-primary">{formatTodoDueDate(dueDate, dueDateHasTime)}</span>
+        )}
+        <span className="hidden @lg/board:inline">Shift + Enter to add another</span>
         <button
           type="button"
           onClick={resetForm}

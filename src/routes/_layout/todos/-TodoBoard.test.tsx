@@ -121,7 +121,7 @@ beforeEach(() => {
 function makeController(overrides: Partial<TodoController> = {}): TodoController {
   return {
     todos: [],
-    grouped: { today: [], high: [], low: [] },
+    grouped: { tomorrow: [], today: [], high: [], low: [] },
     pendingIds: new Set(),
     status: "ready",
     loadError: null,
@@ -159,7 +159,7 @@ describe("TodoBoard", () => {
       const todo = makeTodo("unfinished", "low", 0);
       const controller = makeController({
         todos: [todo],
-        grouped: { today: [], high: [], low: [todo] },
+        grouped: { tomorrow: [], today: [], high: [], low: [todo] },
       });
       render(<TodoBoard controller={controller} variant={variant} />);
       fireEvent.click(screen.getByRole("button", { name: 'Mark "unfinished" as complete' }));
@@ -180,7 +180,7 @@ describe("TodoBoard", () => {
       const manual = { ...makeTodo("manual", "high", 0), today_date: "2026-09-17" };
       const controller = makeController({
         todos: [automatic, manual],
-        grouped: { today: [automatic, manual], high: [], low: [] },
+        grouped: { tomorrow: [], today: [automatic, manual], high: [], low: [] },
       });
       render(<TodoBoard controller={controller} variant={variant} />);
       expect(
@@ -213,10 +213,14 @@ describe("TodoBoard", () => {
   });
 
   it.each(["compact", "full"] as const)(
-    "keeps empty Today, High, and Low sections ready to receive todos in %s mode",
+    "keeps empty Tomorrow, Today, High, and Low sections ready to receive todos in %s mode",
     (variant) => {
       render(<TodoBoard controller={makeController()} variant={variant} />);
 
+      expect(
+        screen.getByText("Tomorrow").compareDocumentPosition(screen.getByText("Today")) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
       expect(screen.getByText("Today")).toBeTruthy();
       expect(screen.getByText("High")).toBeTruthy();
       expect(screen.getByText("Low")).toBeTruthy();
@@ -235,6 +239,50 @@ describe("TodoBoard", () => {
       expect(screen.getByRole("textbox", { name: /new todo name/i })).toBeTruthy();
     },
   );
+
+  it.each(["compact", "full"] as const)(
+    "opens the composer under each heading and submits the right defaults in %s",
+    (variant) => {
+      const controller = makeController();
+      render(<TodoBoard controller={controller} variant={variant} />);
+      const buttons = screen.getAllByRole("button", { name: /^Add todo to / });
+      expect(buttons).toHaveLength(4);
+      for (const [i, label] of ["Tomorrow", "Today", "High", "Low"].entries()) {
+        const button = buttons[i];
+        expect(button.getAttribute("aria-label")).toBe("Add todo to " + label);
+        fireEvent.click(button);
+        const input = screen.getByRole("textbox", { name: "New todo in " + label });
+        expect(document.activeElement).toBe(input);
+        fireEvent.change(input, { target: { value: "New task" } });
+        fireEvent.keyDown(input, { key: "Enter" });
+        expect(controller.create).toHaveBeenLastCalledWith({
+          name: "New task",
+          priority: label === "High" ? "high" : "low",
+          due_date: null,
+          due_date_has_time: false,
+          ...(i < 2 ? { plan: label.toLowerCase() } : {}),
+        });
+        expect(document.activeElement).toBe(button);
+      }
+    },
+  );
+  it("keeps the selected plan on Shift+Enter and restores keyboard focus on Escape", () => {
+    const controller = makeController();
+    render(<TodoBoard controller={controller} variant="compact" />);
+    const button = screen.getByRole("button", { name: "Add todo to Tomorrow" });
+    fireEvent.click(button);
+    const input = screen.getByRole("textbox", { name: "New todo in Tomorrow" });
+    for (const value of ["Coffee", "Tea"]) {
+      fireEvent.change(input, { target: { value } });
+      fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+      expect(controller.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({ name: value, plan: "tomorrow", due_date: null }),
+      );
+    }
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(document.activeElement).toBe(button);
+    expect(controller.create).toHaveBeenCalledTimes(2);
+  });
 
   it("gives compact boards room to grow with the viewport and keeps full boards unbounded", () => {
     const { rerender } = render(<TodoBoard controller={makeController()} variant="compact" />);
@@ -294,7 +342,7 @@ describe("TodoBoard", () => {
     const move = vi.fn().mockResolvedValue(undefined);
     const controller = makeController({
       todos: [highTodo, lowTodo],
-      grouped: { today: [], high: [highTodo], low: [lowTodo] },
+      grouped: { tomorrow: [], today: [], high: [highTodo], low: [lowTodo] },
       move,
     });
     render(<TodoBoard controller={controller} variant="full" />);
@@ -326,7 +374,7 @@ describe("TodoBoard", () => {
     const move = vi.fn().mockResolvedValue(undefined);
     const controller = makeController({
       todos: [highTodo],
-      grouped: { today: [], high: [highTodo], low: [] },
+      grouped: { tomorrow: [], today: [], high: [highTodo], low: [] },
       move,
     });
     render(<TodoBoard controller={controller} variant="full" />);
@@ -352,7 +400,7 @@ describe("TodoBoard", () => {
     const move = vi.fn().mockResolvedValue(undefined);
     const controller = makeController({
       todos: [highTodo, lowTodo],
-      grouped: { today: [], high: [highTodo], low: [lowTodo] },
+      grouped: { tomorrow: [], today: [], high: [highTodo], low: [lowTodo] },
       move,
     });
     render(<TodoBoard controller={controller} variant="full" />);
@@ -378,7 +426,7 @@ describe("TodoBoard", () => {
     const reorder = vi.fn().mockResolvedValue(undefined);
     const controller = makeController({
       todos: [first, second],
-      grouped: { today: [], high: [first, second], low: [] },
+      grouped: { tomorrow: [], today: [], high: [first, second], low: [] },
       reorder,
     });
     render(<TodoBoard controller={controller} variant="full" />);
@@ -404,7 +452,7 @@ describe("TodoBoard", () => {
     const reorder = vi.fn().mockResolvedValue(undefined);
     const controller = makeController({
       todos: [first, second],
-      grouped: { today: [], high: [first, second], low: [] },
+      grouped: { tomorrow: [], today: [], high: [first, second], low: [] },
       reorder,
     });
     render(<TodoBoard controller={controller} variant="full" />);
@@ -429,7 +477,7 @@ describe("TodoBoard", () => {
     const lowTodo = makeTodo("low-todo", "low", 0);
     const controller = makeController({
       todos: [highTodo, lowTodo],
-      grouped: { today: [], high: [highTodo], low: [lowTodo] },
+      grouped: { tomorrow: [], today: [], high: [highTodo], low: [lowTodo] },
     });
     render(<TodoBoard controller={controller} variant="full" />);
 
