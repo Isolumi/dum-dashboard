@@ -11,6 +11,7 @@ import {
   SidebarRail,
   useSidebar,
 } from "#/components/ui/sidebar";
+import { SidebarAurora } from "./SidebarAurora";
 import { tools } from "#/tools/registry";
 
 function NavItem({
@@ -34,7 +35,7 @@ function NavItem({
         onClick={() => {
           if (isMobile) setOpenMobile(false);
         }}
-        className="h-11 gap-3 px-3 text-sidebar-foreground md:h-9"
+        className="h-11 gap-3 px-3 text-muted-foreground hover:bg-transparent hover:text-foreground data-active:bg-transparent data-active:font-semibold data-active:text-foreground data-active:hover:bg-transparent data-active:hover:text-foreground group-data-[collapsible=icon]:data-active:text-primary group-data-[collapsible=icon]:data-active:bg-sidebar-primary md:h-9"
         isActive={active}
         tooltip={label}
       >
@@ -46,6 +47,7 @@ function NavItem({
 }
 
 export function AppSidebar() {
+  const { state, isMobile, openMobile } = useSidebar();
   const workspace = tools.filter((tool) => !tool.overviewOnly);
   const home = new Set(["cameras", "homelab"]);
   return (
@@ -60,7 +62,8 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup className="p-3">
-          <nav aria-label="Primary">
+          <nav aria-label="Primary" className="relative isolate">
+            {(isMobile ? openMobile : state === "expanded") && <SidebarAurora />}
             <SidebarMenu>
               <NavItem label="Overview" route="/" icon={LayoutGrid} />
             </SidebarMenu>
