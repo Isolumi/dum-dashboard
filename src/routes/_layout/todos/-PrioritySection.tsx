@@ -1,4 +1,4 @@
-import { CalendarArrowUp, CalendarCheck, Plus, SignalHigh, SignalLow, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { memo, useMemo, useEffect, useRef, useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -132,14 +132,6 @@ function PrioritySectionComponent({
   const [adding, setAdding] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const AddIcon = adding ? X : Plus;
-  const SectionIcon =
-    priority === "tomorrow"
-      ? CalendarArrowUp
-      : priority === "today"
-        ? CalendarCheck
-        : priority === "high"
-          ? SignalHigh
-          : SignalLow;
   const reducedMotion = useReducedMotion();
   const todoIds = useMemo(() => todos.map((t) => t.id), [todos]);
   const hasPendingTodo = todos.some((todo) => isPending?.(todo.id));
@@ -161,19 +153,6 @@ function PrioritySectionComponent({
           compact ? "gap-1 pr-2 pl-5 pt-1" : "gap-2 px-4 pt-2 pb-1",
         )}
       >
-        <SectionIcon
-          aria-hidden
-          className={cn(
-            "mr-1 size-4",
-            priority === "tomorrow"
-              ? "text-chart-2"
-              : priority === "today"
-                ? "text-primary"
-                : priority === "high"
-                  ? "text-health-warning"
-                  : "text-chart-1",
-          )}
-        />
         <span
           className={cn(
             "font-semibold",
