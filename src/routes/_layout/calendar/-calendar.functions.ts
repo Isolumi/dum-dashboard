@@ -261,35 +261,39 @@ export const completeCalendarOAuth = createServerFn({ method: "POST" })
 
 export const getCalendarEvents = createServerFn({ method: "POST" })
   .inputValidator(zodValidator(GetCalendarEventsSchema))
-  .handler(async ({ data }): Promise<CalendarEventsResult> => {
-    noStore();
-    const user = getOwnerUser();
-    const connection = await getConnection(user.id);
-    if (!connection) return { status: "disconnected", events: [] };
+  .handler(({ data }) => loadCalendarEvents(data));
 
-    try {
-      const refreshToken = await decryptSecret(connection.encrypted_refresh_token);
-      const accessToken = await refreshGoogleAccessToken({
-        refreshToken,
-        clientId: requireServerEnv("GOOGLE_CLIENT_ID"),
-        clientSecret: requireServerEnv("GOOGLE_CLIENT_SECRET"),
-      });
-      const events = await fetchCalendarEvents(
-        accessToken,
-        new Date(data.time_min),
-        new Date(data.time_max),
-      );
-      return { status: "ready", events };
-    } catch (error) {
-      if (
-        error instanceof GoogleTokenRefreshError ||
-        (typeof error === "object" &&
-          error !== null &&
-          "type" in error &&
-          (error as { type?: string }).type === "auth_expired")
-      ) {
-        return { status: "auth_expired", events: [] };
-      }
-      throw error;
+export async function loadCalendarEvents(
+  data: z.infer<typeof GetCalendarEventsSchema>,
+): Promise<CalendarEventsResult> {
+  noStore();
+  const user = getOwnerUser();
+  const connection = await getConnection(user.id);
+  if (!connection) return { status: "disconnected", events: [] };
+
+  try {
+    const refreshToken = await decryptSecret(connection.encrypted_refresh_token);
+    const accessToken = await refreshGoogleAccessToken({
+      refreshToken,
+      clientId: requireServerEnv("GOOGLE_CLIENT_ID"),
+      clientSecret: requireServerEnv("GOOGLE_CLIENT_SECRET"),
+    });
+    const events = await fetchCalendarEvents(
+      accessToken,
+      new Date(data.time_min),
+      new Date(data.time_max),
+    );
+    return { status: "ready", events };
+  } catch (error) {
+    if (
+      error instanceof GoogleTokenRefreshError ||
+      (typeof error === "object" &&
+        error !== null &&
+        "type" in error &&
+        (error as { type?: string }).type === "auth_expired")
+    ) {
+      return { status: "auth_expired", events: [] };
     }
-  });
+    throw error;
+  }
+}
