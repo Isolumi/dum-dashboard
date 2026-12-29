@@ -7,7 +7,7 @@ import { useSpending } from "./-useSpending";
 export function SpendingBentoCard() {
   const { view: m, failed } = useSpending();
   return (
-    <div className="spending-scope order-first min-w-0">
+    <div className="spending-scope min-w-0">
       <Link
         to="/spending"
         aria-label="Open Spending"

@@ -15,6 +15,12 @@ import {
 } from "#/routes/todos/todos.functions";
 import type { ToolEntry } from "#/tools/registry";
 
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
+    <a href={to}>{children}</a>
+  ),
+}));
+
 const dndTestState = vi.hoisted(() => ({
   currentOnDragStart: undefined as undefined | ((event: { active: { id: string } }) => void),
   currentOnDragOver: undefined as
@@ -244,6 +250,9 @@ function renderCard(todos: Todo[]) {
   window.history.replaceState({}, "", "/");
   installTodoServer(todos);
   render(<TodoBentoCard tool={mockTool} data={todos} />);
+  const high = screen.getByRole("button", { name: "High" });
+  expect(high.getAttribute("aria-expanded")).toBe("false");
+  if (todos.length) fireEvent.click(high);
 }
 
 function expectStillOnDashboard() {
@@ -260,13 +269,13 @@ afterEach(() => {
 });
 
 describe("TodoBentoCard", () => {
-  it("removes the visible card header while keeping an accessible region name", () => {
+  it("links the card title to all todos while keeping an accessible region name", () => {
     renderCard([]);
 
     const region = screen.getByRole("region", { name: "Todos" });
     expect(region.tagName).toBe("SECTION");
     expect(within(region).queryByRole("heading")).toBeNull();
-    expect(within(region).queryByRole("link")).toBeNull();
+    expect(within(region).getByRole("link").getAttribute("href")).toBe("/todos");
     expect(screen.queryByText("Open full page")).toBeNull();
   });
 

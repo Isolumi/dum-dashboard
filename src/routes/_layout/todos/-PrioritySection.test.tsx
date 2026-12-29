@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import type { Todo } from "#/lib/database.types";
 
@@ -136,4 +136,28 @@ describe("PrioritySection", () => {
     expect(screen.getByText("No items")).not.toBeNull();
     expect(dndTestState.useDroppable).toHaveBeenCalledWith({ id: "section-today" });
   });
+});
+
+it.each([
+  ["today", 4],
+  ["tomorrow", 2],
+] as const)("previews %s and expands the full ordered list", (priority, count) => {
+  const todos = Array.from({ length: 7 }, (_, index) => ({
+    ...highTodo,
+    name: "task " + index,
+    id: String(index),
+  }));
+  render(
+    <PrioritySection
+      preview
+      priority={priority}
+      todos={todos}
+      label={priority}
+      onUpdate={vi.fn()}
+      onDelete={vi.fn()}
+    />,
+  );
+  expect(screen.getAllByRole("listitem")).toHaveLength(count);
+  fireEvent.click(screen.getByText("Show " + (7 - count) + " more"));
+  expect(screen.getAllByRole("listitem")).toHaveLength(7);
 });

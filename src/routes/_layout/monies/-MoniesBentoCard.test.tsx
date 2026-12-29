@@ -329,3 +329,16 @@ describe("Monies tool registration", () => {
     expect(monies?.overviewOnly).not.toBe(true);
   });
 });
+
+it("shows the reversed balance above collapsed entries", async () => {
+  vi.mocked(getMoniesSummary).mockResolvedValueOnce({
+    ...owedSummary,
+    creditor: owedSummary.debtor,
+    debtor: owedSummary.creditor,
+  });
+  render(<MoniesBentoCard tool={mockTool} data={null} />);
+  const direction = await screen.findByText("Lumi owes Dum");
+  expect(direction.closest("a")?.getAttribute("href")).toBe("/monies");
+  expect(direction.closest("details")).toBeNull();
+  expect(screen.getByText("Recent entries").closest("details")?.open).toBe(false);
+});

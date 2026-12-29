@@ -180,7 +180,7 @@ describe("main dashboard composition", () => {
     expect(todoCard.parentElement?.className).toContain("items-start");
   });
 
-  it("stacks Calendar after Todos and orders Spending, Monies, Jobs, Homelab, then Camera in the side column", async () => {
+  it("keeps Calendar alongside Todos, Monies under Todos, and PC above spending", async () => {
     vi.spyOn(Route, "useLoaderData").mockReturnValue({});
     const OverviewPage = Route.options.component as ComponentType;
 
@@ -195,17 +195,19 @@ describe("main dashboard composition", () => {
     const homelabCard = screen.getByRole("link", { name: "Open Homelab overview" });
     if (!cameraCard) throw new Error("Camera card link is missing");
 
-    expect(todoCard.parentElement).toBe(calendarCard.parentElement);
+    expect(todoCard.parentElement).not.toBe(calendarCard.parentElement);
     expect(
       todoCard.compareDocumentPosition(calendarCard) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(cameraCard.parentElement).not.toBe(todoCard.parentElement);
     expect(spendingCard.getAttribute("href")).toBe("/spending");
-    expect(spendingCard.parentElement?.nextElementSibling).toBe(moniesCard);
+    expect(spendingCard.parentElement?.previousElementSibling).toBe(
+      screen.getByRole("region", { name: "lumilumi" }),
+    );
     await waitFor(() => expect(spendingCard.textContent).toContain("$12.75"));
-    expect(cameraCard.parentElement).toBe(moniesCard.parentElement);
-    expect(moniesCard.parentElement).toBe(jobsCard.parentElement);
-    expect(jobsCard.parentElement).toBe(homelabCard.parentElement);
+    expect(cameraCard.parentElement).toBe(homelabCard.parentElement);
+    expect(moniesCard.parentElement?.previousElementSibling).toBe(todoCard);
+    expect(moniesCard.parentElement?.nextElementSibling).toBe(jobsCard);
     expect(
       moniesCard.compareDocumentPosition(jobsCard) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
