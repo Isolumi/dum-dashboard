@@ -43,7 +43,7 @@ import type { TodoController } from "./-useTodoController";
 
 export interface TodoBoardProps {
   controller: TodoController;
-  variant: "compact" | "full";
+  variant: "compact" | "full" | "overview";
 }
 
 function TodoBoardSkeleton({ compact }: { compact: boolean }) {
@@ -94,7 +94,7 @@ function TodoDragPreview({ todo, compact }: { todo: Todo; compact: boolean }) {
 }
 
 export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement {
-  const compact = variant === "compact";
+  const compact = variant !== "full";
   const [activeId, setActiveId] = useState<string | null>(null);
   const [previewGroups, setPreviewGroups] = useState<TodoGroups | null>(null);
   const initialGroupsRef = useRef<TodoGroups | null>(null);
@@ -252,7 +252,7 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
       tabIndex={-1}
       className={cn(
         "@container/board flex flex-col gap-2",
-        compact && "max-h-[clamp(40rem,85svh,56rem)] overflow-y-auto",
+        variant === "compact" && "max-h-[clamp(40rem,85svh,56rem)] overflow-y-auto",
       )}
     >
       <span role="status" className="sr-only">
@@ -289,6 +289,7 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
               {TODO_SECTION_ORDER.map((priority) => (
                 <PrioritySection
                   key={priority}
+                  preview={variant === "overview"}
                   compact={compact}
                   priority={priority}
                   label={TODO_SECTION_LABELS[priority]}
@@ -301,7 +302,12 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
                   animateRemoval={!activeId}
                 />
               ))}
-              <div className={cn("border-t pt-1", compact && "sticky bottom-0 z-10 bg-card")}>
+              <div
+                className={cn(
+                  "border-t pt-1",
+                  variant === "compact" && "sticky bottom-0 z-10 bg-card",
+                )}
+              >
                 <AddTodoRow compact={compact} onCreate={controller.create} />
               </div>
             </div>

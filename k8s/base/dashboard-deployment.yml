@@ -92,8 +92,15 @@ spec:
               drop:
                 - ALL
           volumeMounts:
+            - name: pc-bridge
+              mountPath: /run/dumq-pc
+              readOnly: true
             - name: tmp
               mountPath: /tmp
       volumes:
+        - name: pc-bridge
+          hostPath:
+            path: /var/lib/dumq-pc/shared
+            type: DirectoryOrCreate
         - name: tmp
           emptyDir: {}

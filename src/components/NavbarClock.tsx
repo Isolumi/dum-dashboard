@@ -12,7 +12,7 @@ function formatDate(date: Date): string {
     .toUpperCase();
 }
 
-export function NavbarClock() {
+export function NavbarClock({ part = "both" }: { part?: "date" | "time" | "both" } = {}) {
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -35,6 +35,24 @@ export function NavbarClock() {
   const date = now ? formatDate(now) : "---, --- --";
   const time = now ? formatTime(now) : "--:--";
 
+  if (part === "date")
+    return (
+      <time
+        className="hidden truncate border-l pl-4 text-xs text-muted-foreground sm:block"
+        dateTime={now?.toISOString()}
+      >
+        {now?.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
+      </time>
+    );
+  if (part === "time")
+    return (
+      <time
+        className="whitespace-nowrap text-xs font-medium tabular-nums"
+        dateTime={now?.toISOString()}
+      >
+        {now?.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+      </time>
+    );
   return (
     <time
       aria-label={`Current date and time: ${date}, ${time}`}

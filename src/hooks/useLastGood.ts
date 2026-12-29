@@ -13,6 +13,7 @@ const overview = new Set([
   "jobs",
   "balance",
   "agenda",
+  "pc",
   "spending",
   "homelab-counts",
 ]);
