@@ -67,38 +67,40 @@ export function MoniesBentoCard({ tool: _tool, data: _data }: { tool: ToolEntry;
   usePollingRefresh(load, REFRESH_INTERVAL_MS, { skipWhilePending: true });
 
   return (
-    <Link
-      to="/monies"
-      aria-label="Open Monies tool"
-      className="block rounded-lg border border-border bg-card transition-colors duration-150 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
-    >
-      <div className="p-4">
-        <div className="mb-4 flex items-center gap-2 text-sm font-semibold">
-          <WalletCards className="size-4 text-primary" aria-hidden />
-          Monies
-          <span className="ml-auto text-xs font-normal text-muted-foreground">CAD</span>
-          <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
-        </div>
-        {status === "loading" ? (
-          <div role="status" aria-label="Loading Monies entries" className="flex flex-col gap-2">
-            <span className="sr-only">Loading Monies entries</span>
-            {Array.from({ length: MAX_EXPENSES }).map((_, index) => (
-              <div key={index} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-                <Skeleton className="h-4 min-w-0 motion-reduce:animate-none" />
-                <Skeleton className="h-4 w-20 motion-reduce:animate-none" />
-              </div>
-            ))}
+    <section aria-label="Monies" className="rounded-lg border border-border bg-card">
+      <Link
+        to="/monies"
+        aria-label="Open Monies tool"
+        className="block rounded-lg transition-colors duration-150 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+      >
+        <div className="p-4">
+          <div className="mb-1 flex items-center gap-2 text-sm font-semibold">
+            <WalletCards className="size-4 text-primary" aria-hidden />
+            Monies
+            <span className="ml-auto text-xs font-normal text-muted-foreground">CAD</span>
+            <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
           </div>
-        ) : null}
+          {status === "loading" ? (
+            <div role="status" aria-label="Loading Monies entries" className="flex flex-col gap-2">
+              <span className="sr-only">Loading Monies entries</span>
+              {Array.from({ length: 1 }).map((_, index) => (
+                <div key={index} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                  <Skeleton className="h-4 min-w-0 motion-reduce:animate-none" />
+                  <Skeleton className="h-4 w-20 motion-reduce:animate-none" />
+                </div>
+              ))}
+            </div>
+          ) : null}
 
-        {status === "error" ? (
-          <p className="text-xs text-muted-foreground">Could not load entries.</p>
-        ) : null}
+          {status === "error" ? (
+            <p className="text-xs text-muted-foreground">Could not load entries.</p>
+          ) : null}
 
-        {status === "ready" && summary ? (
-          <OwedSummary summary={summary} className="mb-3 border-b pb-3" />
-        ) : null}
-
+          {status === "ready" && summary ? <OwedSummary summary={summary} /> : null}
+        </div>
+      </Link>
+      <details className="px-4 pb-3 -mt-1 text-xs text-muted-foreground">
+        <summary className="cursor-pointer hover:text-primary">Recent entries</summary>
         {status === "ready" && expenses.length === 0 ? (
           <p className="text-xs text-muted-foreground">No active entries.</p>
         ) : null}
@@ -125,7 +127,7 @@ export function MoniesBentoCard({ tool: _tool, data: _data }: { tool: ToolEntry;
             ))}
           </ul>
         ) : null}
-      </div>
-    </Link>
+      </details>
+    </section>
   );
 }

@@ -29,7 +29,7 @@ export function PageLocation() {
     document.title = label === "DumQ" ? label : label + " · DumQ";
   }, [label]);
   return (
-    <span className="truncate text-sm font-medium" title={label}>
+    <span className="sr-only" title={label}>
       {label}
     </span>
   );

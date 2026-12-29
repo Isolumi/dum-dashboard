@@ -1,0 +1,22 @@
+[Unit]
+Description=DumQ local PC controls
+After=tailscaled.service network-online.target
+
+[Service]
+User=dumq-pc
+Group=1000
+SupplementaryGroups=dumq-pc
+EnvironmentFile=/etc/dumq-pc/hosts
+ExecStart=/usr/bin/python3 -I /opt/dumq-pc/bridge.py
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/dumq-pc/shared
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

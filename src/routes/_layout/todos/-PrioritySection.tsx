@@ -1,4 +1,4 @@
-import { Plus, X } from "lucide-react";
+import { Plus, X, ChevronRight } from "lucide-react";
 import { memo, useMemo, useEffect, useRef, useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -29,6 +29,7 @@ export interface PrioritySectionProps {
   onUpdate: TodoRowProps["onUpdate"];
   onDelete: TodoRowProps["onDelete"];
   compact?: boolean;
+  preview?: boolean;
   isPending?: (id: string) => boolean;
   isDragDisabled?: (id: string) => boolean;
   animateRemoval?: boolean;
@@ -125,6 +126,7 @@ function PrioritySectionComponent({
   onUpdate,
   onDelete,
   compact = false,
+  preview = false,
   isPending,
   isDragDisabled,
   animateRemoval = true,
@@ -133,8 +135,24 @@ function PrioritySectionComponent({
   const trigger = useRef<HTMLButtonElement>(null);
   const AddIcon = adding ? X : Plus;
   const reducedMotion = useReducedMotion();
-  const todoIds = useMemo(() => todos.map((t) => t.id), [todos]);
+  const [open, setOpen] = useState(!preview || priority === "today" || priority === "tomorrow");
+  const [all, setAll] = useState(false);
+  const limit = priority === "today" ? 4 : priority === "tomorrow" ? 2 : Infinity;
+  const rows = useMemo(
+    () => (!preview || all ? todos : todos.slice(0, limit)),
+    [preview, all, todos, limit],
+  );
+  const todoIds = useMemo(() => rows.map((t) => t.id), [rows]);
   const hasPendingTodo = todos.some((todo) => isPending?.(todo.id));
+  const pendingOutsidePreview =
+    hasPendingTodo && (!open || todos.slice(rows.length).some((todo) => isPending?.(todo.id)));
+  // Reveal optimistic additions and moves, including the board-wide add field.
+  useEffect(() => {
+    if (preview && pendingOutsidePreview) {
+      setOpen(true);
+      setAll(true);
+    }
+  }, [preview, pendingOutsidePreview]);
   const { setNodeRef: setDroppableNodeRef } = useDroppable({
     id: getTodoSectionTargetId(priority),
   });
@@ -145,23 +163,45 @@ function PrioritySectionComponent({
   );
 
   return (
-    <div ref={setDroppableNodeRef} className={cn("flex flex-col", compact ? "gap-0.5" : "gap-1")}>
+    <div
+      ref={setDroppableNodeRef}
+      className={cn(
+        "flex flex-col",
+        compact ? "gap-0.5" : "gap-1",
+        preview && "border-b border-border/60 pb-1 last:border-none",
+      )}
+    >
       {/* Section header */}
       <div
         className={cn(
           "flex items-center",
-          compact ? "gap-1 pr-2 pl-5 pt-1" : "gap-2 px-4 pt-2 pb-1",
+          preview ? "gap-1 px-2 pt-1" : compact ? "gap-1 pr-2 pl-5 pt-1" : "gap-2 px-4 pt-2 pb-1",
         )}
       >
-        <span
-          className={cn(
-            "font-semibold",
-            compact ? "text-[13px]" : "text-sm",
-            SECTION_LABEL_STYLES[priority],
-          )}
-        >
-          {label}
-        </span>
+        {preview ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="flex items-center gap-1.5 text-[13px] font-semibold hover:text-primary"
+          >
+            <ChevronRight
+              aria-hidden
+              className={cn("size-3 text-muted-foreground", open && "rotate-90")}
+            />
+            {label}
+          </button>
+        ) : (
+          <span
+            className={cn(
+              "font-semibold",
+              compact ? "text-[13px]" : "text-sm",
+              SECTION_LABEL_STYLES[priority],
+            )}
+          >
+            {label}
+          </span>
+        )}
         <span className="ml-1 text-xs tabular-nums text-muted-foreground">({todos.length})</span>
         {onCreate && (
           <button
@@ -170,7 +210,13 @@ function PrioritySectionComponent({
             aria-label={adding ? `Cancel adding to ${label}` : `Add todo to ${label}`}
             aria-expanded={adding}
             title={adding ? "Cancel" : `Add todo to ${label}`}
-            onClick={() => setAdding(!adding)}
+            onClick={() => {
+              if (!adding) {
+                setOpen(true);
+                setAll(true);
+              }
+              setAdding(!adding);
+            }}
             className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent aria-expanded:text-primary [@media(pointer:coarse)]:size-10"
           >
             <AddIcon aria-hidden className="size-4" />
@@ -190,53 +236,67 @@ function PrioritySectionComponent({
       )}
 
       {/* Todo rows */}
-      <SortableContext items={todoIds} strategy={verticalListSortingStrategy}>
-        <LazyMotion features={domAnimation}>
-          <div
-            role="list"
-            className={cn("relative", !adding && (compact ? "min-h-8" : "min-h-11"))}
-          >
-            {todos.length === 0 && !adding && (
-              <m.p
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: reducedMotion ? 0 : 0.1, delay: reducedMotion ? 0 : 0.18 }}
-                className={cn(
-                  "absolute inset-0 flex items-center text-sm text-muted-foreground",
-                  compact ? "pl-11 text-xs" : "px-4",
-                )}
-              >
-                No items
-              </m.p>
-            )}
-            <AnimatePresence initial={false} custom={animateRemoval}>
-              {todos.map((todo) => (
-                <AnimatedTodoRow
-                  key={todo.id}
-                  todo={todo}
-                  section={priority}
-                  onUpdate={onUpdate}
-                  onDelete={onDelete}
-                  compact={compact}
-                  isPending={isPending?.(todo.id)}
-                  dragDisabled={hasPendingTodo || isDragDisabled?.(todo.id)}
-                />
-              ))}
-            </AnimatePresence>
-          </div>
-        </LazyMotion>
-        {todos.length > 0 && (
-          <div
-            ref={setTrailingDropTargetRef}
-            aria-hidden="true"
-            className={cn(
-              "rounded-sm transition-colors",
-              compact ? "h-2" : "h-3",
-              isTrailingDropTargetActive && "bg-accent",
-            )}
-          />
-        )}
-      </SortableContext>
+      {open && (
+        <SortableContext items={todoIds} strategy={verticalListSortingStrategy}>
+          <LazyMotion features={domAnimation}>
+            <div
+              role="list"
+              className={cn("relative", !adding && (compact ? "min-h-8" : "min-h-11"))}
+            >
+              {todos.length === 0 && !adding && (
+                <m.p
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{
+                    duration: reducedMotion ? 0 : 0.1,
+                    delay: reducedMotion ? 0 : 0.18,
+                  }}
+                  className={cn(
+                    "absolute inset-0 flex items-center text-sm text-muted-foreground",
+                    compact ? "pl-11 text-xs" : "px-4",
+                  )}
+                >
+                  No items
+                </m.p>
+              )}
+              <AnimatePresence initial={false} custom={animateRemoval}>
+                {rows.map((todo) => (
+                  <AnimatedTodoRow
+                    key={todo.id}
+                    todo={todo}
+                    section={priority}
+                    onUpdate={onUpdate}
+                    onDelete={onDelete}
+                    compact={compact}
+                    isPending={isPending?.(todo.id)}
+                    dragDisabled={hasPendingTodo || isDragDisabled?.(todo.id)}
+                  />
+                ))}
+              </AnimatePresence>
+            </div>
+          </LazyMotion>
+          {todos.length > 0 && (
+            <div
+              ref={setTrailingDropTargetRef}
+              aria-hidden="true"
+              className={cn(
+                "rounded-sm transition-colors",
+                compact ? "h-2" : "h-3",
+                isTrailingDropTargetActive && "bg-accent",
+              )}
+            />
+          )}
+          {preview && todos.length > limit && (
+            <button
+              type="button"
+              onClick={() => setAll(!all)}
+              className="mb-2 ml-12 self-start text-xs text-primary hover:underline"
+            >
+              {all ? "Show less" : `Show ${todos.length - limit} more`}
+            </button>
+          )}
+        </SortableContext>
+      )}
     </div>
   );
 }

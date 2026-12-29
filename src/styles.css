@@ -274,3 +274,42 @@
     min-height: 2rem;
   }
 }
+
+@container (width < 45rem) {
+  .overview-grid [aria-label="lumilumi"] {
+    order: -1;
+  }
+  .overview-grid [aria-label="Calendar"] {
+    order: -4;
+  }
+  .overview-grid [aria-label="Todos"] {
+    order: -3;
+  }
+  .overview-grid [aria-label="Monies"] {
+    order: -2;
+  }
+}
+@media (pointer: fine) {
+  .overview-grid .todo-item {
+    min-height: 2rem;
+  }
+  .overview-grid .todo-item button {
+    min-height: 2rem;
+    height: auto;
+  }
+  .overview-grid .todo-item > button:nth-child(2) {
+    width: 2rem;
+    justify-self: center;
+  }
+}
+@media (width < 40rem) {
+  .agenda-preview
+    :is(
+      .week-strip,
+      .agenda-buttons,
+      .agenda-day:not(:first-child),
+      .agenda-event ~ .agenda-event
+    ) {
+    display: none;
+  }
+}

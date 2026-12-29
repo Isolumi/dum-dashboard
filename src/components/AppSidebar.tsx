@@ -46,13 +46,13 @@ function NavItem({
   );
 }
 
-export function AppSidebar() {
+export function AppSidebar({ overview = false }: { overview?: boolean } = {}) {
   const { state, isMobile, openMobile } = useSidebar();
   const workspace = tools.filter((tool) => !tool.overviewOnly);
   const home = new Set(["cameras", "homelab"]);
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader className="h-14 justify-center border-b border-sidebar-border px-4 group-data-[collapsible=icon]:px-0">
+    <Sidebar collapsible={overview ? "offcanvas" : "icon"}>
+      <SidebarHeader className="h-12 justify-center border-b border-sidebar-border px-4 group-data-[collapsible=icon]:px-0">
         <div className="flex items-center gap-2.5 group-data-[collapsible=icon]:justify-center">
           <img src="/favicon.ico" alt="" className="size-6" />
           <span className="font-semibold tracking-tight text-foreground group-data-[collapsible=icon]:hidden">

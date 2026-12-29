@@ -111,6 +111,7 @@ describe("CalendarBentoCard", () => {
 
     render(React.createElement(CalendarBentoCard, { tool: mockTool, data: null }));
 
+    (await screen.findByText("Show all events")).click();
     await waitFor(() => expect(screen.getByText("Winter event")).toBeTruthy());
     expect(screen.getByText("October event 5")).toBeTruthy();
     expect(vi.mocked(getCalendarEvents).mock.calls[0][0].data.time_max).toBe(
@@ -129,7 +130,7 @@ describe("CalendarBentoCard", () => {
     const list = await screen.findByRole("region", { name: "Upcoming calendar events" });
     expect(list.getAttribute("tabindex")).toBe("0");
     expect(list.className).toContain("overflow-y-auto");
-    expect(list.className).toContain("max-h-56");
+    expect(list.className).toContain("max-h-[26rem]");
     expect(list.className).not.toContain("overscroll-contain");
     expect(list.querySelector("a")).toBeNull();
   });
