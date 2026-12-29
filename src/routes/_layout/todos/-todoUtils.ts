@@ -4,13 +4,13 @@ export { getTorontoDateKey } from "#/routes/todos/-todoDates";
 import type { Todo, TodoPriority } from "#/lib/database.types";
 import { getTodoDueDateCalendarKey } from "./-todoDueDate";
 
-export type TodoSection = "tomorrow" | "today" | TodoPriority;
+export type TodoSection = "today" | "tomorrow" | TodoPriority;
 export type TodoGroups = Record<TodoSection, Todo[]>;
 
-export const TODO_SECTION_ORDER: TodoSection[] = ["tomorrow", "today", "high", "low"];
+export const TODO_SECTION_ORDER: TodoSection[] = ["today", "tomorrow", "high", "low"];
 export const TODO_SECTION_LABELS: Record<TodoSection, string> = {
-  tomorrow: "Tomorrow",
   today: "Today",
+  tomorrow: "Tomorrow",
   high: "High",
   low: "Low",
 };
@@ -73,7 +73,7 @@ export function getTodosInSavedOrder(
 }
 
 export function groupAndSortTodos(todos: Todo[], now = new Date()): TodoGroups {
-  const groups: TodoGroups = { tomorrow: [], today: [], high: [], low: [] };
+  const groups: TodoGroups = { today: [], tomorrow: [], high: [], low: [] };
   const { today, tomorrow } = getPlanningDays(now);
   for (const todo of todos) {
     if (todo.status === "complete") continue;
