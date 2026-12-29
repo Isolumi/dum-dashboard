@@ -142,24 +142,24 @@
 /* Dark-only semantic token values — no light mode, no .dark switcher needed (D-01) */
 :root {
   color-scheme: dark;
-  --background: oklch(0.18 0.012 274);
-  --foreground: oklch(0.95 0.006 274);
-  --card: oklch(0.222 0.014 274);
+  --background: var(--color-neutral-950);
+  --foreground: var(--color-neutral-100);
+  --card: var(--color-neutral-900);
   --card-foreground: var(--foreground);
-  --popover: oklch(0.254 0.018 274);
+  --popover: var(--color-neutral-800);
   --popover-foreground: var(--foreground);
   --primary: oklch(0.792 0.108 280);
   --primary-foreground: oklch(0.21 0.048 274);
-  --secondary: oklch(0.316 0.018 274);
+  --secondary: #2b2b2b;
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.27 0.016 274);
-  --muted-foreground: oklch(0.733 0.021 274);
-  --accent: oklch(0.302 0.024 274);
+  --muted: #222222;
+  --muted-foreground: var(--color-neutral-400);
+  --accent: #282828;
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.767 0.14 19);
   --todo-overdue: var(--destructive);
-  --border: oklch(0.33 0.016 274);
-  --input: oklch(0.402 0.021 274);
+  --border: var(--color-neutral-700);
+  --input: #454545;
   --ring: var(--primary);
   --chart-1: oklch(0.78 0.109 250);
   --chart-2: var(--primary);
@@ -171,13 +171,13 @@
   --health-critical: var(--destructive);
   --health-unknown: var(--muted-foreground);
   --radius: 0.75rem;
-  --sidebar: oklch(0.202 0.013 274);
-  --sidebar-foreground: oklch(0.834 0.013 274);
-  --sidebar-primary: oklch(0.32 0.054 276);
+  --sidebar: #101010;
+  --sidebar-foreground: #c9c9c9;
+  --sidebar-primary: #28262f;
   --sidebar-primary-foreground: oklch(0.876 0.08 275);
   --sidebar-accent: var(--muted);
   --sidebar-accent-foreground: var(--foreground);
-  --sidebar-border: oklch(0.295 0.016 274);
+  --sidebar-border: #282828;
   --sidebar-ring: var(--primary);
 }
 
