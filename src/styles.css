@@ -179,6 +179,10 @@
   --sidebar-accent-foreground: var(--foreground);
   --sidebar-border: #282828;
   --sidebar-ring: var(--primary);
+  --aurora-mist: 148 99 248;
+  --aurora-silk: 189 163 255;
+  --aurora-thread: 246 239 255;
+  --aurora-bloom: 177 149 255;
 }
 
 @layer base {
