@@ -213,12 +213,12 @@ describe("TodoBoard", () => {
   });
 
   it.each(["compact", "full"] as const)(
-    "keeps empty Tomorrow, Today, High, and Low sections ready to receive todos in %s mode",
+    "keeps empty Today, Tomorrow, High, and Low sections ready to receive todos in %s mode",
     (variant) => {
       render(<TodoBoard controller={makeController()} variant={variant} />);
 
       expect(
-        screen.getByText("Tomorrow").compareDocumentPosition(screen.getByText("Today")) &
+        screen.getByText("Today").compareDocumentPosition(screen.getByText("Tomorrow")) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
       expect(screen.getByText("Today")).toBeTruthy();
@@ -247,7 +247,7 @@ describe("TodoBoard", () => {
       render(<TodoBoard controller={controller} variant={variant} />);
       const buttons = screen.getAllByRole("button", { name: /^Add todo to / });
       expect(buttons).toHaveLength(4);
-      for (const [i, label] of ["Tomorrow", "Today", "High", "Low"].entries()) {
+      for (const [i, label] of ["Today", "Tomorrow", "High", "Low"].entries()) {
         const button = buttons[i];
         expect(button.getAttribute("aria-label")).toBe("Add todo to " + label);
         fireEvent.click(button);

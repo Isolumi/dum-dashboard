@@ -63,8 +63,8 @@ function TodoBoardSkeleton({ compact }: { compact: boolean }) {
 
 function cloneGroups(groups: TodoGroups): TodoGroups {
   return {
-    tomorrow: [...groups.tomorrow],
     today: [...groups.today],
+    tomorrow: [...groups.tomorrow],
     high: [...groups.high],
     low: [...groups.low],
   };

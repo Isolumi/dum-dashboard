@@ -137,8 +137,8 @@ describe("groupAndSortTodos", () => {
       makeTodo({ id: "low-active", priority: "low", status: "started", sort_order: 0 }),
     ]);
 
-    expect(TODO_SECTION_ORDER).toEqual(["tomorrow", "today", "high", "low"]);
-    expect(Object.keys(grouped)).toEqual(["tomorrow", "today", "high", "low"]);
+    expect(TODO_SECTION_ORDER).toEqual(["today", "tomorrow", "high", "low"]);
+    expect(Object.keys(grouped)).toEqual(["today", "tomorrow", "high", "low"]);
     expect(grouped.today.map((todo) => todo.id)).toEqual(["today-low"]);
     expect(grouped.today[0]?.priority).toBe("low");
     expect(grouped.high.map((todo) => todo.id)).toEqual(["high-active"]);
