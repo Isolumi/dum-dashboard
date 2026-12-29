@@ -284,6 +284,14 @@ describe("TodoBoard", () => {
     expect(controller.create).toHaveBeenCalledTimes(2);
   });
 
+  it("bounds the overview list and lets keyboard users scroll it", () => {
+    render(<TodoBoard controller={makeController()} variant="overview" />);
+    const board = screen.getByRole("region", { name: "Todo board" });
+    expect(board.className).toContain("max-h-[min(64svh,32rem)]");
+    expect(board.className).toContain("overflow-y-auto");
+    expect(board.tabIndex).toBe(0);
+  });
+
   it("gives compact boards room to grow with the viewport and keeps full boards unbounded", () => {
     const { rerender } = render(<TodoBoard controller={makeController()} variant="compact" />);
 

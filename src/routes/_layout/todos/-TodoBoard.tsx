@@ -249,9 +249,10 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
   return (
     <section
       aria-label="Todo board"
-      tabIndex={-1}
+      tabIndex={variant === "overview" ? 0 : -1}
       className={cn(
         "@container/board flex flex-col gap-2",
+        variant === "overview" && "max-h-[min(64svh,32rem)] overflow-y-auto scroll-py-2 rounded-md",
         variant === "compact" && "max-h-[clamp(40rem,85svh,56rem)] overflow-y-auto",
       )}
     >
