@@ -240,7 +240,7 @@ const PodDetailSchema: z.ZodType<PodDetail> = PodSummarySchema.extend({
   rawStatus: z.record(JsonValueSchema),
 }).strict();
 
-const PodDetailInputSchema = z
+export const PodDetailInputSchema = z
   .object({
     namespace: KubernetesLabelSchema,
     pod: KubernetesSubdomainSchema,
@@ -378,27 +378,31 @@ async function requestSnapshot<T>(endpoint: string, schema: z.ZodType<T>): Promi
   return requestGateway(gatewayEndpointUrl(endpoint), schema);
 }
 
-async function loadHomelabOverview(): Promise<OverviewSnapshot> {
+export async function loadHomelabOverview(): Promise<OverviewSnapshot> {
   return requestSnapshot("overview", OverviewSnapshotSchema);
 }
 
-async function loadClusterSnapshot(): Promise<ClusterSnapshot> {
+export async function loadClusterSnapshot(): Promise<ClusterSnapshot> {
   return requestSnapshot("cluster", ClusterSnapshotSchema);
 }
 
-async function loadClusterSnapshotForWindow(window: ResourceWindow): Promise<ClusterSnapshot> {
+export async function loadClusterSnapshotForWindow(
+  window: ResourceWindow,
+): Promise<ClusterSnapshot> {
   return requestGateway(clusterEndpointUrl(window), ClusterSnapshotSchema);
 }
 
-async function loadDeploymentSnapshot(): Promise<DeploymentSnapshot> {
+export async function loadDeploymentSnapshot(): Promise<DeploymentSnapshot> {
   return requestSnapshot("deployments", DeploymentSnapshotSchema);
 }
 
-async function loadServiceSnapshot(): Promise<ServiceSnapshot> {
+export async function loadServiceSnapshot(): Promise<ServiceSnapshot> {
   return requestSnapshot("services", ServiceSnapshotSchema);
 }
 
-async function loadPodDetail(input: z.infer<typeof PodDetailInputSchema>): Promise<PodDetail> {
+export async function loadPodDetail(
+  input: z.infer<typeof PodDetailInputSchema>,
+): Promise<PodDetail> {
   const detail = await requestGateway(
     podDetailEndpointUrl(input.namespace, input.pod),
     PodDetailSchema,

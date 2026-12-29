@@ -94,3 +94,34 @@ export async function deleteAllJobRecords(): Promise<void> {
   if (error) throwDatabaseError(error);
   listChanged("jobs");
 }
+
+// Conditional requests keep an agent from overwriting a newer edit.
+export async function editJobRecord(previous: Job, fields: SaveJobInput): Promise<Job> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("jobs")
+    .update(SaveJobSchema.parse(fields))
+    .match(previous)
+    .select(JOB_COLUMNS)
+    .maybeSingle();
+  if (error) throwDatabaseError(error);
+  if (!data) throw new JobDomainError("not_found");
+  listChanged("jobs");
+  return data;
+}
+
+// Only remove explicitly reviewed rows. Never include jobs saved after the preview.
+export async function deleteReviewedJobs(jobs: Job[]): Promise<number> {
+  if (!jobs.length || jobs.length > 100) throw new JobDomainError("not_found");
+  const query = getSupabaseAdmin().from("jobs").delete();
+  const { data, error } = await (
+    jobs.length === 1
+      ? query.match(jobs[0])
+      : query.in(
+          "id",
+          jobs.map((j) => j.id),
+        )
+  ).select("id");
+  if (error) throwDatabaseError(error);
+  listChanged("jobs");
+  return data.length;
+}
