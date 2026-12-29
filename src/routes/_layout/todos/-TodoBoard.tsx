@@ -290,7 +290,7 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
               {TODO_SECTION_ORDER.map((priority) => (
                 <PrioritySection
                   key={priority}
-                  preview={variant === "overview"}
+                  overview={variant === "overview"}
                   compact={compact}
                   priority={priority}
                   label={TODO_SECTION_LABELS[priority]}

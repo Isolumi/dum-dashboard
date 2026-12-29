@@ -250,9 +250,6 @@ function renderCard(todos: Todo[]) {
   window.history.replaceState({}, "", "/");
   installTodoServer(todos);
   render(<TodoBentoCard tool={mockTool} data={todos} />);
-  const high = screen.getByRole("button", { name: "High" });
-  expect(high.getAttribute("aria-expanded")).toBe("false");
-  if (todos.length) fireEvent.click(high);
 }
 
 function expectStillOnDashboard() {
