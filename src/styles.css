@@ -130,6 +130,14 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+  --color-header: #0d0d0e;
+  --color-jump-foreground: #bfbec8;
+  --color-jump-start: #1b1a1f;
+  --color-jump-end: #19181ef5;
+  --color-jump-border: #35343c;
+  --color-jump-highlight: rgb(255 255 255 / 0.03);
+  --color-jump-active-border: #756499;
+  --color-jump-active: #22212a;
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -311,5 +319,50 @@
       .agenda-event ~ .agenda-event
     ) {
     display: none;
+  }
+}
+
+.dashboard-header {
+  background:
+    radial-gradient(ellipse 29% 46px at 50% 100%, rgb(var(--aurora-mist) / 0.085), transparent),
+    var(--color-header);
+  box-shadow: inset 0 -1px var(--muted);
+}
+.jump-trigger {
+  color: var(--color-jump-foreground);
+  background: linear-gradient(175deg, var(--color-jump-start), var(--color-jump-end));
+  border-color: var(--color-jump-border);
+  box-shadow: inset 0 1px var(--color-jump-highlight);
+}
+.jump-trigger:hover,
+.jump-trigger:focus-visible {
+  border-color: var(--color-jump-active-border);
+  background: var(--color-jump-active);
+}
+.jump-aurora {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 14px;
+  width: 144%;
+  height: 34px;
+  filter: drop-shadow(0 0 2px rgb(var(--aurora-silk)))
+    drop-shadow(0 0 6px rgb(var(--aurora-mist) / 0.92));
+}
+@container topbar (width < 40rem) {
+  .jump-aurora {
+    width: 125%;
+    height: 23px;
+    top: 18px;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .jump-aurora {
+    transition: height 220ms ease-out;
+  }
+  .jump-aurora:has(+ .jump-trigger:hover) {
+    height: 42px;
   }
 }

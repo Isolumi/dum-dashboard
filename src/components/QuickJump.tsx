@@ -1,6 +1,7 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { ArrowRight, Check, LayoutGrid, Search } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { JumpAurora } from "./JumpAurora";
 import { tools } from "#/tools/registry";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 
@@ -85,21 +86,27 @@ export function QuickJump() {
 
   return (
     <>
-      <button
-        ref={trigger}
-        type="button"
-        onClick={show}
-        aria-label="Jump to a page"
-        aria-keyshortcuts="Meta+K Control+K"
-        aria-haspopup="dialog"
-        className="flex size-10 items-center justify-center gap-2 rounded-lg text-sm text-muted-foreground hover:bg-accent hover:text-foreground sm:h-8 sm:w-48 sm:justify-start sm:border sm:bg-card sm:px-2.5"
-      >
-        <Search className="size-4" aria-hidden />
-        <span className="hidden sm:inline">Jump to…</span>
-        <kbd className="ml-auto hidden rounded border bg-muted px-1 font-sans text-[11px] sm:block">
-          {isMac ? "⌘" : "Ctrl "}K
-        </kbd>
-      </button>
+      <div className="relative isolate min-w-0">
+        <JumpAurora />
+        <button
+          ref={trigger}
+          type="button"
+          onClick={show}
+          aria-label="Jump to a page"
+          aria-keyshortcuts="Meta+K Control+K"
+          aria-haspopup="dialog"
+          className="jump-trigger flex h-[33px] w-full items-center justify-center gap-2 rounded-lg border px-2 text-xs whitespace-nowrap @min-[22rem]/topbar:justify-start @min-[40rem]/topbar:pl-3"
+        >
+          <Search className="size-4 shrink-0 text-sidebar-primary-foreground" aria-hidden />
+          <span className="hidden @min-[22rem]/topbar:inline @min-[40rem]/topbar:hidden">
+            Jump to
+          </span>
+          <span className="hidden @min-[40rem]/topbar:inline">Jump to a page…</span>
+          <kbd className="ml-auto hidden rounded-[5px] border border-foreground/10 bg-foreground/5 px-1.5 font-sans text-[11px] @min-[40rem]/topbar:block">
+            {isMac ? "⌘ " : "Ctrl "}K
+          </kbd>
+        </button>
+      </div>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           initialFocus={input}

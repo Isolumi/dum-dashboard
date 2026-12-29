@@ -91,7 +91,7 @@ export function FreshnessIndicator() {
         className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-health-unknown hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Icon aria-hidden className="size-3.5" />
-        <span className="hidden sm:inline" role="status">
+        <span className="hidden @min-[60rem]/topbar:inline" role="status">
           {label}
         </span>
       </PopoverTrigger>

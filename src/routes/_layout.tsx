@@ -31,21 +31,29 @@ function LayoutComponent() {
         </a>
         <AppSidebar overview={overview} />
         <SidebarInset className="min-w-0">
-          <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-2 sm:gap-3 sm:px-5">
-            <SidebarTrigger className="size-10 text-muted-foreground sm:size-8" />
-            <Link
-              to="/"
-              className={`flex items-center gap-2.5 font-semibold tracking-tight ${overview && !navigation.open ? "" : "md:hidden"}`}
-            >
-              <img src="/favicon.ico" alt="" className="size-6" />
-              DumQ
-            </Link>
-            <NavbarClock part="date" />
-            <PageLocation />
-            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-4">
-              <FreshnessIndicator />
+          <header className="dashboard-header @container/topbar sticky top-0 z-20 shrink-0 overflow-clip">
+            <div className="mx-auto grid h-[55px] max-w-[106rem] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2 @min-[40rem]/topbar:grid-cols-[1fr_clamp(270px,28cqw,410px)_1fr] @min-[40rem]/topbar:px-6">
+              <div className="flex items-center gap-2 @min-[40rem]/topbar:gap-4">
+                <SidebarTrigger className="size-10 text-muted-foreground sm:-ml-1.5 sm:size-8" />
+                <Link
+                  to="/"
+                  aria-label="DumQ"
+                  className={`flex items-center gap-2 font-semibold tracking-tight ${overview && !navigation.open ? "" : "md:hidden"}`}
+                >
+                  <img
+                    src="/favicon.ico"
+                    alt=""
+                    className="size-[22px] [image-rendering:pixelated]"
+                  />
+                  <span className="hidden @min-[22rem]/topbar:inline">DumQ</span>
+                </Link>
+                <PageLocation />
+              </div>
               <QuickJump />
-              <NavbarClock part="time" />
+              <div className="flex items-center justify-end gap-1 @min-[40rem]/topbar:gap-3">
+                <FreshnessIndicator />
+                <NavbarClock />
+              </div>
             </div>
           </header>
           <HomelabCache.Provider value={snapshots}>
