@@ -16,10 +16,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe("automatic Today membership", () => {
+describe("Toronto planning days", () => {
   const now = new Date("2026-09-17T16:00:00Z");
 
-  it("includes the exact 48-hour boundary and all overdue items, without duplicates or writes", () => {
+  it("splits overdue, tomorrow and later deadlines without duplicates or writes", () => {
     const overdue = makeTodo({
       id: "overdue",
       priority: "high",
@@ -28,17 +28,18 @@ describe("automatic Today membership", () => {
     });
     const boundary = makeTodo({
       id: "boundary",
-      due_date: "2026-09-19T16:00:00Z",
+      due_date: "2026-09-19T03:59:59Z",
       due_date_has_time: true,
     });
     const later = makeTodo({
       id: "later",
-      due_date: "2026-09-19T16:00:00.001Z",
+      due_date: "2026-09-19T04:00:00Z",
       due_date_has_time: true,
     });
     const original = structuredClone([overdue, boundary, later]);
     const groups = groupAndSortTodos([overdue, boundary, later], now);
-    expect(groups.today.map((todo) => todo.id)).toEqual(["overdue", "boundary"]);
+    expect(groups.today.map((todo) => todo.id)).toEqual(["overdue"]);
+    expect(groups.tomorrow).toEqual([boundary]);
     expect(groups.high).toEqual([]);
     expect(groups.low).toEqual([later]);
     expect([overdue, boundary, later]).toEqual(original);
@@ -52,7 +53,7 @@ describe("automatic Today membership", () => {
       due_date: "2026-09-18T16:00:00Z",
       due_date_has_time: true,
     });
-    expect(groupAndSortTodos([automatic], now).today).toEqual([automatic]);
+    expect(groupAndSortTodos([automatic], now).tomorrow).toEqual([automatic]);
     const postponed = { ...automatic, due_date: "2026-09-30T16:00:00Z" };
     expect(groupAndSortTodos([postponed], now).high).toEqual([postponed]);
     const manual = { ...postponed, today_date: "2026-09-17" };
@@ -67,9 +68,8 @@ describe("automatic Today membership", () => {
     ).toEqual([]);
   });
 
-  it("uses the end of the calendar day for date-only deadlines, including precision metadata", () => {
-    const deadline = new Date("2026-09-20T03:59:59.999Z");
-    const boundary = new Date(deadline.getTime() - 48 * 60 * 60 * 1000);
+  it("uses Toronto midnight for date-only deadlines, including precision metadata", () => {
+    const boundary = new Date("2026-09-18T04:00:00Z");
     for (const due_date of ["2026-09-19", "2026-09-19T00:00:00Z"]) {
       const todo = makeTodo({ due_date, due_date_has_time: false });
       expect(isTodoDueSoon(todo, new Date(boundary.getTime() - 1))).toBe(false);
@@ -78,13 +78,32 @@ describe("automatic Today membership", () => {
   });
 
   it.each([
-    ["2026-03-08", "2026-03-09T03:59:59.999Z"],
-    ["2026-11-01", "2026-11-02T04:59:59.999Z"],
-  ])("uses Toronto end-of-day across daylight saving changes for %s", (due_date, deadline) => {
-    const boundary = new Date(Date.parse(deadline) - 48 * 60 * 60 * 1000);
-    const todo = makeTodo({ due_date, due_date_has_time: false });
-    expect(isTodoDueSoon(todo, new Date(boundary.getTime() - 1))).toBe(false);
-    expect(isTodoDueSoon(todo, boundary)).toBe(true);
+    ["2026-03-09", "2026-03-09T04:00:00Z"],
+    ["2026-11-02", "2026-11-02T05:00:00Z"],
+    ["2027-01-01", "2027-01-01T05:00:00Z"],
+  ])("rolls plans and deadlines into Today at Toronto midnight on %s", (day, midnight) => {
+    const planned = makeTodo({ today_date: day, due_date: "2029-01-01" });
+    const due = makeTodo({ due_date: day });
+    const carry = makeTodo({ today_date: "2025-04-02" });
+    const archived = makeTodo({ today_date: day, status: "complete" });
+    const rows = [planned, due, carry, archived];
+    const before = groupAndSortTodos(rows, new Date(Date.parse(midnight) - 1));
+    expect(before.tomorrow).toEqual([due, planned]);
+    expect(before.today).toEqual([carry]);
+    const after = groupAndSortTodos(rows, new Date(midnight));
+    expect(after.tomorrow).toEqual([]);
+    expect(after.today).toEqual([due, planned, carry]);
+    expect(planned.due_date).toBe("2029-01-01");
+  });
+  it("gives a manual plan precedence over a conflicting deadline", () => {
+    const later = makeTodo({ today_date: "2026-09-18", due_date: "2026-09-14" });
+    const sooner = makeTodo({ today_date: "2026-09-17", due_date: "2026-09-18" });
+    expect(groupAndSortTodos([later, sooner], now)).toEqual({
+      tomorrow: [later],
+      today: [sooner],
+      high: [],
+      low: [],
+    });
   });
 });
 
@@ -118,8 +137,8 @@ describe("groupAndSortTodos", () => {
       makeTodo({ id: "low-active", priority: "low", status: "started", sort_order: 0 }),
     ]);
 
-    expect(TODO_SECTION_ORDER).toEqual(["today", "high", "low"]);
-    expect(Object.keys(grouped)).toEqual(["today", "high", "low"]);
+    expect(TODO_SECTION_ORDER).toEqual(["tomorrow", "today", "high", "low"]);
+    expect(Object.keys(grouped)).toEqual(["tomorrow", "today", "high", "low"]);
     expect(grouped.today.map((todo) => todo.id)).toEqual(["today-low"]);
     expect(grouped.today[0]?.priority).toBe("low");
     expect(grouped.high.map((todo) => todo.id)).toEqual(["high-active"]);

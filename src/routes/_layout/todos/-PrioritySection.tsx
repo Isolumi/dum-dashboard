@@ -1,5 +1,5 @@
-import { CalendarCheck, SignalHigh, SignalLow } from "lucide-react";
-import { memo, useMemo, useEffect } from "react";
+import { CalendarArrowUp, CalendarCheck, Plus, SignalHigh, SignalLow, X } from "lucide-react";
+import { memo, useMemo, useEffect, useRef, useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -19,9 +19,11 @@ import type { TodoRowProps } from "./-TodoRow";
 import { TodoRow } from "./-TodoRow";
 import { getTodoSectionTargetId } from "./-todoDrag";
 import type { TodoSection } from "./-todoUtils";
+import { AddTodoRow, type AddTodoRowProps } from "./-AddTodoRow";
 
 export interface PrioritySectionProps {
   priority: TodoSection;
+  onCreate?: AddTodoRowProps["onCreate"];
   label: string;
   todos: Todo[];
   onUpdate: TodoRowProps["onUpdate"];
@@ -33,6 +35,7 @@ export interface PrioritySectionProps {
 }
 
 const SECTION_LABEL_STYLES: Record<TodoSection, string> = {
+  tomorrow: "text-foreground",
   today: "text-foreground",
   high: "text-muted-foreground",
   low: "text-muted-foreground",
@@ -117,6 +120,7 @@ function AnimatedTodoRow(props: SectionTodoRowProps) {
 function PrioritySectionComponent({
   priority,
   label,
+  onCreate,
   todos,
   onUpdate,
   onDelete,
@@ -125,8 +129,17 @@ function PrioritySectionComponent({
   isDragDisabled,
   animateRemoval = true,
 }: PrioritySectionProps) {
+  const [adding, setAdding] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const AddIcon = adding ? X : Plus;
   const SectionIcon =
-    priority === "today" ? CalendarCheck : priority === "high" ? SignalHigh : SignalLow;
+    priority === "tomorrow"
+      ? CalendarArrowUp
+      : priority === "today"
+        ? CalendarCheck
+        : priority === "high"
+          ? SignalHigh
+          : SignalLow;
   const reducedMotion = useReducedMotion();
   const todoIds = useMemo(() => todos.map((t) => t.id), [todos]);
   const hasPendingTodo = todos.some((todo) => isPending?.(todo.id));
@@ -145,18 +158,20 @@ function PrioritySectionComponent({
       <div
         className={cn(
           "flex items-center",
-          compact ? "gap-1 pr-2 pl-5 pt-2 pb-0.5" : "gap-2 px-4 pt-4 pb-1",
+          compact ? "gap-1 pr-2 pl-5 pt-1" : "gap-2 px-4 pt-2 pb-1",
         )}
       >
         <SectionIcon
           aria-hidden
           className={cn(
             "mr-1 size-4",
-            priority === "today"
-              ? "text-primary"
-              : priority === "high"
-                ? "text-health-warning"
-                : "text-chart-1",
+            priority === "tomorrow"
+              ? "text-chart-2"
+              : priority === "today"
+                ? "text-primary"
+                : priority === "high"
+                  ? "text-health-warning"
+                  : "text-chart-1",
           )}
         />
         <span
@@ -169,13 +184,40 @@ function PrioritySectionComponent({
           {label}
         </span>
         <span className="ml-1 text-xs tabular-nums text-muted-foreground">({todos.length})</span>
+        {onCreate && (
+          <button
+            ref={trigger}
+            type="button"
+            aria-label={adding ? `Cancel adding to ${label}` : `Add todo to ${label}`}
+            aria-expanded={adding}
+            title={adding ? "Cancel" : `Add todo to ${label}`}
+            onClick={() => setAdding(!adding)}
+            className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent aria-expanded:text-primary [@media(pointer:coarse)]:size-10"
+          >
+            <AddIcon aria-hidden className="size-4" />
+          </button>
+        )}
       </div>
+      {adding && onCreate && (
+        <AddTodoRow
+          compact={compact}
+          section={priority}
+          onCreate={onCreate}
+          onClose={() => {
+            setAdding(false);
+            trigger.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
 
       {/* Todo rows */}
       <SortableContext items={todoIds} strategy={verticalListSortingStrategy}>
         <LazyMotion features={domAnimation}>
-          <div role="list" className={cn("relative", compact ? "min-h-8" : "min-h-11")}>
-            {todos.length === 0 && (
+          <div
+            role="list"
+            className={cn("relative", !adding && (compact ? "min-h-8" : "min-h-11"))}
+          >
+            {todos.length === 0 && !adding && (
               <m.p
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}

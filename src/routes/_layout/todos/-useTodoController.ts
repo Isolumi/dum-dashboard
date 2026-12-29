@@ -3,12 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { useLastGood } from "#/hooks/useLastGood";
 import { useListRefresh } from "#/hooks/useListRefresh";
+import { getPlanningDays, nextTorontoMidnight } from "#/routes/todos/-todoDates";
 import type { Todo, TodoPriority, TodoStatus } from "#/lib/database.types";
 import {
   createTodo,
   deleteTodo,
   getTodos,
   moveTodo,
+  planTodo,
   reorderTodos,
   updateTodo,
 } from "#/routes/todos/todos.functions";
@@ -75,6 +77,14 @@ function getTodoUpdateState(todo: Todo): TodoUpdateState {
   };
 }
 
+export type TodoCreateFields = {
+  name: string;
+  priority: TodoPriority;
+  plan?: "today" | "tomorrow";
+  due_date: string | null;
+  due_date_has_time: boolean;
+};
+
 export interface TodoController {
   todos: Todo[];
   grouped: TodoGroups;
@@ -83,12 +93,7 @@ export interface TodoController {
   loadError: string | null;
   mutationError: string | null;
   retry(): Promise<void>;
-  create(fields: {
-    name: string;
-    priority: TodoPriority;
-    due_date: string | null;
-    due_date_has_time: boolean;
-  }): Promise<void>;
+  create(fields: TodoCreateFields): Promise<void>;
   update(fields: TodoUpdateFields): Promise<void>;
   remove(id: string): Promise<void>;
   reorder(section: TodoSection, orderedIds: string[]): Promise<void>;
@@ -249,11 +254,22 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
       if (document.visibilityState === "visible") refreshClock();
     };
     // Local date boundaries must advance independently of network reads.
-    const clock = setInterval(refreshWhenVisible, 3_000);
+    let clock: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      const current = new Date();
+      clock = setTimeout(
+        () => {
+          refreshWhenVisible();
+          schedule();
+        },
+        nextTorontoMidnight(current) - current.getTime(),
+      );
+    };
+    schedule();
     window.addEventListener("focus", refreshClock);
     document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
-      clearInterval(clock);
+      clearTimeout(clock);
       window.removeEventListener("focus", refreshClock);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
@@ -288,19 +304,13 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
   }, [cache]);
 
   const create = useCallback(
-    async (fields: {
-      name: string;
-      priority: TodoPriority;
-      due_date: string | null;
-      due_date_has_time: boolean;
-    }): Promise<void> => {
+    async (fields: TodoCreateFields): Promise<void> => {
       const name = fields.name.trim();
       if (name.length === 0) return;
 
       beginMutation();
-      const priorityTodos = todosRef.current.filter(
-        (todo) => todo.today_date === null && todo.priority === fields.priority,
-      );
+      const priorityTodos = todosRef.current.filter((todo) => todo.priority === fields.priority);
+      const order = Math.max(-1, ...priorityTodos.map((todo) => todo.sort_order)) + 1;
       const optimisticTodo: Todo = {
         id: crypto.randomUUID(),
         name,
@@ -308,9 +318,9 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
         status: "not_started",
         due_date: fields.due_date,
         due_date_has_time: fields.due_date_has_time,
-        sort_order: Math.max(-1, ...priorityTodos.map((todo) => todo.sort_order)) + 1,
-        today_date: null,
-        today_sort_order: null,
+        sort_order: order,
+        today_date: fields.plan ? getPlanningDays()[fields.plan] : null,
+        today_sort_order: fields.plan ? order : null,
         created_at: new Date().toISOString(),
       };
       replaceTodos((current) => [...current, optimisticTodo]);
@@ -321,6 +331,7 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
           data: {
             name,
             priority: fields.priority,
+            ...(fields.plan ? { plan: fields.plan } : {}),
             status: "not_started",
             due_date: fields.due_date,
             due_date_has_time: fields.due_date_has_time,
@@ -437,7 +448,8 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
   );
 
   const reorder = useCallback(
-    (section: TodoSection, orderedIds: string[]): Promise<void> => {
+    (displaySection: TodoSection, orderedIds: string[]): Promise<void> => {
+      const section = displaySection === "tomorrow" ? "today" : displaySection;
       if (orderedIds.some((id) => blockedIdsRef.current.has(id))) return Promise.resolve();
 
       return runOrderingMutation(async () => {
@@ -527,12 +539,15 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
 
         const groupedTodos = groupAndSortTodos(previousTodos, displayedAt);
         const sourceSection = movedTodo.today_date ? "today" : movedTodo.priority;
-        if (sourceSection === targetSection) return;
+        if (groupedTodos[targetSection].some((row) => row.id === id)) return;
+        const savedTarget = targetSection === "tomorrow" ? "today" : targetSection;
 
         const sourceTodos = getTodosInSavedOrder(previousTodos, sourceSection).filter(
           (todo) => todo.id !== id,
         );
-        const targetTodos = getTodosInSavedOrder(previousTodos, targetSection);
+        const targetTodos = getTodosInSavedOrder(previousTodos, savedTarget).filter(
+          (row) => row.id !== id,
+        );
         const targetIds = new Set(targetTodos.map((todo) => todo.id));
         const displayedTarget = groupedTodos[targetSection];
         const normalizedTargetIndex = Math.max(0, Math.min(targetIndex, displayedTarget.length));
@@ -561,7 +576,54 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
               : targetTodos.length;
         targetTodos.splice(savedTargetIndex, 0, movedTodo);
 
-        const normalizeTodo = (todo: Todo, section: TodoSection, order: number): Todo =>
+        if (targetSection === "tomorrow" || (targetSection === "today" && movedTodo.today_date)) {
+          const order =
+            Math.max(
+              -1,
+              ...targetTodos.filter((t) => t.id !== id).map((t) => t.today_sort_order ?? -1),
+            ) + 1;
+          const patch = {
+            today_date: getPlanningDays(displayedAt)[targetSection],
+            today_sort_order: order,
+          };
+          markBlockedPendingIds([id]);
+          beginMutation();
+          replaceTodos((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)));
+          let committed = false;
+          try {
+            const saved = await planTodo({
+              data: {
+                id,
+                plan: targetSection,
+                expected_date: movedTodo.today_date,
+                expected_priority: movedTodo.priority,
+                order,
+              },
+            });
+            committed = true;
+            replaceTodos((rows) => rows.map((row) => (row.id === id ? saved : row)));
+          } catch {
+            replaceTodos((rows) => rows.map((row) => (row.id === id ? movedTodo : row)));
+            setMutationError(REORDER_ERROR);
+          } finally {
+            clearBlockedPendingIds([id]);
+            endMutation();
+          }
+          // Schedule the reorder after this queued move. A reorder conflict
+          // must not roll back a date that has already been saved.
+          if (committed && savedTargetIndex < targetTodos.length - 1) {
+            void reorder(
+              targetSection,
+              targetTodos.map((todo) => todo.id),
+            );
+          }
+          return;
+        }
+        const normalizeTodo = (
+          todo: Todo,
+          section: Exclude<TodoSection, "tomorrow">,
+          order: number,
+        ): Todo =>
           section === "today"
             ? {
                 ...todo,
@@ -579,7 +641,7 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
           normalizeTodo(todo, sourceSection, order),
         );
         const normalizedTargetTodos = targetTodos.map((todo, order) =>
-          normalizeTodo(todo, targetSection, order),
+          normalizeTodo(todo, savedTarget, order),
         );
         const normalizedTodos = [...normalizedSourceTodos, ...normalizedTargetTodos];
         const normalizedById = new Map(normalizedTodos.map((todo) => [todo.id, todo] as const));
@@ -633,6 +695,7 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
       endMutation,
       markBlockedPendingIds,
       replaceTodos,
+      reorder,
       runOrderingMutation,
     ],
   );

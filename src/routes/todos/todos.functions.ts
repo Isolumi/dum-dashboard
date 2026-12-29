@@ -9,6 +9,7 @@ import {
   getTodoRecord,
   listTodoRecords,
   moveTodoRecord,
+  planTodoRecord,
   reorderTodoRecords,
   updateTodoRecord,
 } from "./todo.domain";
@@ -17,6 +18,7 @@ import {
   DeleteTodoInputSchema,
   GetTodoInputSchema,
   MoveTodoInputSchema,
+  PlanTodoSchema,
   ReorderTodosInputSchema,
   UpdateTodoInputSchema,
 } from "./todo.schemas";
@@ -79,4 +81,13 @@ export const moveTodo = createServerFn({ method: "POST" })
     noStore();
     assertTodoMutationRequest();
     await moveTodoRecord(data);
+  });
+
+export const planTodo = createServerFn({ method: "POST" })
+  .inputValidator(zodValidator(PlanTodoSchema))
+  .handler(async ({ data }): Promise<Todo> => {
+    noStore();
+    getOwnerUser();
+    assertTodoMutationRequest();
+    return planTodoRecord(data);
   });

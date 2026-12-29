@@ -4,6 +4,18 @@ A private, Tailscale-only personal dashboard for dumachine. Its Homelab section 
 Argo CD, GitHub Actions, GHCR, Prometheus, private service probes, and live pod logs in one read-only
 interface.
 
+## Planning todos
+
+Use the + beside a heading to add a task there. Enter saves it. Shift+Enter keeps
+the form open for another task in the same section. Escape cancels the draft.
+
+Today and Tomorrow are planning days in Toronto time. A plan takes precedence over
+the deadline without editing it. The existing `today_date` field holds that planned
+date. Both days share the saved order for planned tasks. At Toronto midnight the
+board groups yesterday’s unfinished tasks and the new day’s plans under Today.
+No scheduled write is needed. Without a manual plan, deadlines today or earlier
+appear in Today, tomorrow’s deadlines in Tomorrow, and the rest in High or Low.
+
 ## Dashboard refresh behavior
 
 Todos, Buy list, Jobs, Calendar, Monies and Spending retain the last successful result
