@@ -131,7 +131,12 @@ export function createGateway(dependencies: GatewayDependencies = {}): Hono {
   app.get("/pod-usage", async (context) => {
     try {
       if (dependencies.machineMetrics)
-        return context.json(await dependencies.machineMetrics.podUsage(context.req.raw.signal));
+        return context.json(
+          await dependencies.machineMetrics.podUsage(
+            context.req.raw.signal,
+            context.req.query("history") === "1",
+          ),
+        );
     } catch {
       /* the inventory still works without usage metrics */
     }
