@@ -478,6 +478,10 @@ export const getMachineHistory = createServerFn({ method: "GET" })
     url.searchParams.set("window", data);
     return requestGateway(url, machineSeries);
   });
+const samples = z
+  .array(z.tuple([z.number(), z.number().finite()]))
+  .max(61)
+  .optional();
 const podUsage = z
   .array(
     z
@@ -486,11 +490,16 @@ const podUsage = z
         name: KubernetesSubdomainSchema,
         cpu: nullableValue,
         memory: nullableValue,
+        cpuHistory: samples,
+        memoryHistory: samples,
+        end: z.number().optional(),
       })
       .strict(),
   )
   .max(2048);
 export type PodUsage = z.infer<typeof podUsage>;
-export const getPodUsage = createServerFn({ method: "GET" }).handler(async () =>
-  requestSnapshot("pod-usage", podUsage),
-);
+export const getPodUsage = createServerFn({ method: "GET" }).handler(async () => {
+  const url = gatewayEndpointUrl("pod-usage");
+  url.searchParams.set("history", "1");
+  return requestGateway(url, podUsage);
+});

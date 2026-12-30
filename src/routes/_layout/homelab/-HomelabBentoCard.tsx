@@ -144,6 +144,7 @@ function LiveHomelabCard({ initialSnapshot }: { initialSnapshot: MachineSnapshot
         <RangeMenu control={control} />
         {inventory.trigger}
       </div>
+      {!data && inventory.map}
       {data ? (
         <>
           <MachineCharts

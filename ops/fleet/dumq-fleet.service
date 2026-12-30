@@ -1,0 +1,12 @@
+[Unit]
+Description=Report Proxmox usage to DumQ
+After=pve-cluster.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/dumq-fleet
+TimeoutStartSec=45
+PrivateTmp=yes
+NoNewPrivileges=yes
+Nice=10
+UMask=0077

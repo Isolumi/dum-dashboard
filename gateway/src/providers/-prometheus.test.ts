@@ -714,3 +714,47 @@ describe("Prometheus cluster snapshot integration", () => {
     );
   });
 });
+
+it("uses two bounded pod range queries and never fills gaps or conflates namespaces", async () => {
+  const fetchApi = vi.fn(async (url: string) => {
+    const u = new URL(url);
+    expect(u.searchParams.get("step")).toBe("60");
+    expect(Number(u.searchParams.get("end")) - Number(u.searchParams.get("start"))).toBe(3600);
+    const cpu = u.searchParams.get("query")!.includes("cpu");
+    return jsonResponse({
+      status: "success",
+      data: {
+        resultType: "matrix",
+        result: [
+          {
+            metric: { namespace: "a", pod: "same" },
+            values: [
+              [(NOW - 120000) / 1000, "1"],
+              [NOW / 1000, cpu ? "8" : "128"],
+            ],
+          },
+          { metric: { namespace: "b", pod: "same" }, values: [[(NOW - 60000) / 1000, "4"]] },
+        ],
+      },
+    });
+  });
+  const prom = new PrometheusProvider({
+    baseUrl: "http://localhost:9090",
+    now: () => NOW,
+    fetchApi,
+  });
+  const result = await prom.podUsage(new AbortController().signal, true);
+  expect(fetchApi).toHaveBeenCalledTimes(2);
+  expect(result).toMatchObject([
+    {
+      namespace: "a",
+      cpu: 8,
+      memory: 128,
+      cpuHistory: [
+        [NOW - 120000, 1],
+        [NOW, 8],
+      ],
+    },
+    { namespace: "b", cpu: null, memory: null },
+  ]);
+});

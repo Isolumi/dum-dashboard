@@ -26,3 +26,30 @@
   /* Amber accent -- medium priority badge only (04-UI-SPEC) */
   --color-amber-400: oklch(0.82 0.17 85);
 }
+
+/* Explorer surfaces and proportional resource tiles. */
+@theme static {
+  --color-explorer-ink: #eeeef2;
+  --color-explorer-surface: #141416;
+  --color-explorer-edge: #303036;
+  --color-explorer-dim: #9c9ca8;
+  --color-explorer-soft: #bcbcc7;
+  --color-explorer-lit: #c1baff;
+  --color-explorer-inset: #101012;
+  --color-explorer-raised: #1e1e22;
+  --color-explorer-low: #1a1a1d;
+  --color-explorer-selected: #302e40;
+  --color-explorer-hover: #45415a;
+  --color-explorer-ring: #948bca;
+  --color-explorer-overlay: #0008;
+  --color-explorer-shine: #eeeaff09;
+  --color-explorer-tint: #efecff1a;
+  --color-explorer-bright: #efe9ffd9;
+  --color-explorer-glow: #a198ff99;
+  --color-tile-0: #51497e;
+  --color-tile-1: #334b70;
+  --color-tile-2: #3e3963;
+  --color-tile-3: #443955;
+  --color-tile-4: #2e435e;
+  --color-tile-5: #433c66;
+}

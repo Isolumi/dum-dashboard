@@ -1,0 +1,1387 @@
+#podsView {
+  --lit: var(--color-explorer-lit);
+  --dim: var(--color-explorer-dim);
+  --soft: var(--color-explorer-soft);
+  --edge: var(--color-explorer-edge);
+  --ink: var(--color-explorer-ink);
+  box-sizing: border-box;
+  background: var(--color-explorer-surface);
+  color: var(--ink);
+  border: 1px solid var(--color-explorer-edge);
+  box-shadow: 0 26px 110px var(--color-explorer-overlay);
+  border-radius: 18px;
+  max-height: none;
+  max-width: none;
+  width: min(864px, 100vw - 26px);
+  height: min(658px, 100dvh - 32px);
+  padding: 0;
+  overflow: hidden;
+  outline: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.08px;
+}
+#podsView button {
+  color: inherit;
+  gap: 6px;
+  font: inherit;
+  letter-spacing: inherit;
+}
+#podsView svg {
+  flex-shrink: 0;
+}
+#podsView .pv-header,
+.pv-flow,
+.pv-cap,
+.pv-stat,
+.pv-bottom,
+.pv-title,
+.pv-tools,
+.pv-sort,
+.pv-status,
+.pv-leg,
+.pv-find,
+.pv-key,
+.pv-top,
+.pv-badges {
+  display: flex;
+  align-items: center;
+}
+#podsView .pv-header {
+  padding: 20px 23px 17px;
+  gap: 11px;
+}
+#podsView .pv-header .pv-emblem {
+  background: linear-gradient(140deg, var(--color-explorer-selected), var(--color-explorer-raised));
+  color: var(--color-explorer-lit);
+  border: 1px solid var(--color-explorer-hover);
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+}
+.pv-emblem svg {
+  width: 20px;
+  height: 20px;
+}
+#podsView .pv-header h2 {
+  font-weight: 590;
+  font-size: 19px;
+  letter-spacing: -0.6px;
+}
+.pv-host {
+  color: var(--dim);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.pv-host:before {
+  content: "/";
+  font-size: 15px;
+  color: var(--color-explorer-hover);
+}
+#podsView .pv-status {
+  margin-left: auto;
+  gap: 2px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+#podsView .pv-status button {
+  color: var(--dim);
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+}
+#podsView .pv-status .yes {
+  background: var(--color-explorer-edge);
+  color: var(--ink);
+}
+#podsView .pv-status span {
+  color: var(--dim);
+  font-size: 11px;
+}
+#podsView .pv-status .yes span {
+  color: var(--lit);
+}
+.pv-led {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-explorer-lit);
+  margin-right: 1px;
+}
+.pv-led.completed {
+  background: var(--color-explorer-dim);
+}
+.pv-tools {
+  padding: 0 23px 16px;
+  gap: 9px;
+  border-bottom: 1px solid var(--edge);
+}
+.pv-find,
+.pv-choose {
+  border: 1px solid var(--color-explorer-edge);
+  min-width: 0;
+  border-radius: 8px;
+  height: 34px;
+  color: var(--soft);
+  background: var(--color-explorer-inset);
+  font-size: 12px;
+}
+.pv-find {
+  flex: 1;
+  gap: 8px;
+  padding: 0 10px;
+  color: var(--dim);
+}
+.pv-find input {
+  min-width: 0;
+  flex: 1;
+  outline: 0;
+  color: var(--color-explorer-ink);
+}
+.pv-find:focus-within,
+.pv-choose:focus-within {
+  border-color: var(--color-explorer-ring);
+}
+.pv-choose {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0;
+  max-width: 32%;
+}
+.pv-choose select {
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  appearance: none;
+  font: inherit;
+  background: transparent;
+  color: inherit;
+  padding: 0 30px 0 11px;
+  border: 0;
+  outline: 0;
+  color-scheme: dark;
+  text-overflow: ellipsis;
+}
+.pv-choose svg {
+  position: absolute;
+  right: 8px;
+  pointer-events: none;
+  color: var(--color-explorer-dim);
+  width: 14px;
+}
+#podsView .pv-sort {
+  height: 34px;
+  padding: 3px;
+  gap: 1px;
+  font-size: 12px;
+  border: 1px solid var(--edge);
+  background: var(--color-explorer-inset);
+  border-radius: 8px;
+}
+#podsView .pv-sort button {
+  height: 100%;
+  padding: 0 11px;
+  border-radius: 5px;
+  color: var(--dim);
+}
+#podsView .pv-sort button.yes {
+  background: var(--color-explorer-selected);
+  color: var(--color-explorer-lit);
+}
+.pv-body {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  padding: 0 23px 20px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-explorer-hover) transparent;
+  scrollbar-gutter: stable both-edges;
+  margin: 0 -7px;
+}
+.pv-cap {
+  height: 46px;
+  color: var(--color-explorer-soft);
+  justify-content: space-between;
+  font-weight: 500;
+  font-size: 12px;
+  gap: 8px;
+}
+.pv-cap .pv-hint {
+  font-weight: 400;
+  font-size: 11.5px;
+  color: var(--dim);
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.pv-bottom {
+  padding: 13px 23px;
+  color: var(--color-explorer-dim);
+  line-height: 17px;
+  border-top: 1px solid var(--edge);
+  font-size: 11.5px;
+  gap: 9px;
+  justify-content: space-between;
+}
+.pv-bottom strong {
+  color: var(--soft);
+  font-weight: 450;
+}
+.pv-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 11px;
+}
+#podsView .pv-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  border: 1px solid var(--color-explorer-edge);
+  background: linear-gradient(130deg, var(--color-explorer-raised), var(--color-explorer-low));
+  border-radius: 12px;
+  min-width: 0;
+  text-align: left;
+  height: 132px;
+  padding: 14px;
+  gap: 9px;
+  transition:
+    background-color 0.14s,
+    border-color 0.14s;
+}
+#podsView .pv-card:hover,
+#podsView .pv-card:focus-visible {
+  border-color: var(--color-explorer-hover);
+  background: var(--color-explorer-raised);
+}
+.pv-title {
+  gap: 8px;
+  min-width: 0;
+}
+.pv-title > svg {
+  color: var(--color-explorer-soft);
+}
+.pv-title b,
+.pv-trunc {
+  font-size: 13.5px;
+  letter-spacing: -0.23px;
+  font-weight: 530;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.pv-title small {
+  margin-left: auto;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  min-height: 19px;
+  border-radius: 6px;
+  background: var(--color-explorer-edge);
+  color: var(--color-explorer-soft);
+}
+.pv-cells {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+  align-content: center;
+  height: 30px;
+}
+.pv-cell {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.pv-stat {
+  gap: 14px;
+  font-size: 11.5px;
+  color: var(--color-explorer-soft);
+}
+.pv-stat > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.pv-stat svg {
+  width: 14px;
+  height: 14px;
+  color: var(--color-explorer-dim);
+}
+.pv-stat > .pv-go {
+  margin-left: auto;
+}
+.pv-mosaic {
+  position: relative;
+  height: 415px;
+  margin: -2px;
+}
+#podsView .pv-block {
+  position: absolute;
+  border: 2px solid var(--color-explorer-surface);
+  border-radius: 12px;
+  overflow: hidden;
+  text-align: left;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--color-explorer-ink);
+  padding: 13px;
+  isolation: isolate;
+}
+#podsView .pv-block:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(145deg, var(--color-explorer-shine), transparent);
+  border: 1px solid var(--color-explorer-tint);
+  border-radius: 10px;
+}
+#podsView .pv-block:hover:before {
+  background: var(--color-explorer-shine);
+  border-color: var(--color-explorer-bright);
+}
+.pv-block b,
+.pv-block em,
+.pv-block small {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pv-block b {
+  font-size: 14px;
+  font-weight: 530;
+  letter-spacing: -0.35px;
+}
+.pv-block small {
+  color: var(--color-explorer-bright);
+  font-size: 11px;
+  margin-top: 2px;
+}
+.pv-block em {
+  font-size: 19px;
+  font-weight: 520;
+  letter-spacing: -0.6px;
+}
+.pv-block .pv-blockname {
+  width: 100%;
+  min-width: 0;
+}
+#podsView .pv-block.big {
+  padding: 18px;
+}
+.pv-block.big b {
+  font-size: 17px;
+}
+.pv-block.big em {
+  font-size: 26px;
+  letter-spacing: -0.9px;
+}
+#podsView .pv-block.mini {
+  padding: 8px;
+  font-size: 11px;
+}
+.pv-block.mini b {
+  font-size: 12px;
+}
+.pv-block.mini em {
+  font-size: 13px;
+  letter-spacing: 0;
+}
+.pv-block.mini small {
+  display: none;
+}
+.pv-activity .pv-title {
+  justify-content: space-between;
+}
+.pv-activity .pv-title b {
+  font-size: 13px;
+}
+.pv-activity .pv-label {
+  font-size: 11px;
+  color: var(--dim);
+  display: block;
+  margin-top: 1px;
+}
+.pv-activity .pv-stat {
+  justify-content: space-between;
+  gap: 4px;
+}
+.pv-activity .pv-stat > span:first-child {
+  color: var(--color-explorer-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+.pv-activity .pv-stat > span:last-child {
+  font-size: 11px;
+  color: var(--color-explorer-dim);
+}
+#podsView .pv-back {
+  font-size: 12px;
+  color: var(--color-explorer-lit);
+  justify-content: flex-start;
+  padding: 4px 0;
+}
+#podsView .pv-detail h3 {
+  font-size: 20px;
+  margin: 5px 0;
+  overflow-wrap: anywhere;
+}
+.pv-detail small {
+  display: block;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.pv-badges {
+  flex-wrap: wrap;
+  gap: 15px;
+  color: var(--soft);
+  font-size: 12px;
+  margin-top: 16px;
+}
+.pv-hist {
+  margin-top: 17px;
+  border: 1px solid var(--edge);
+  background: var(--color-explorer-low);
+  padding: 15px;
+  border-radius: 11px;
+}
+.pv-hist .pv-stat {
+  justify-content: space-between;
+  color: var(--ink);
+  font-size: 13px;
+}
+.pv-hist .pv-flow {
+  justify-content: space-between;
+  color: var(--dim);
+  font-size: 11px;
+}
+@media (max-width: 740px) {
+  .pv-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pv-tools {
+    flex-wrap: wrap;
+  }
+
+  #podsView .pv-sort {
+    flex: 1 1 100%;
+  }
+  #podsView .pv-sort button {
+    flex: 1;
+  }
+  .pv-choose {
+    max-width: 49%;
+  }
+  #podsView .pv-header {
+    padding: 14px 15px;
+    gap: 7px;
+  }
+  .pv-host {
+    display: none;
+  }
+  .pv-tools,
+  .pv-bottom {
+    padding-inline: 14px;
+  }
+  .pv-body {
+    padding-inline: 14px;
+    margin: 0;
+  }
+  #podsView .pv-status button {
+    padding: 0 6px;
+  }
+  .pv-mosaic {
+    height: 500px;
+  }
+}
+@media (max-width: 520px) {
+  #podsView {
+    width: calc(100vw - 14px);
+    height: calc(100dvh - 78px);
+    border-radius: 14px;
+  }
+  #podsView .pv-header {
+    padding: 11px 10px;
+  }
+  #podsView .pv-emblem {
+    display: none !important;
+  }
+  #podsView .pv-status {
+    font-size: 11.5px;
+  }
+  #podsView .pv-header h2 {
+    font-size: 16px;
+  }
+  .pv-tools,
+  .pv-bottom {
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  .pv-bottom {
+    font-size: 10px;
+  }
+  .pv-body {
+    padding-inline: 10px;
+    scrollbar-gutter: auto;
+  }
+  .pv-grid {
+    gap: 7px;
+  }
+  #podsView .pv-card {
+    height: 130px;
+    gap: 6px;
+    padding: 10px;
+  }
+  .pv-cap {
+    font-size: 11.5px;
+    height: 41px;
+  }
+  .pv-cap .pv-hint {
+    font-size: 10px;
+  }
+  .pv-stat {
+    font-size: 10.5px;
+    gap: 7px;
+  }
+  .pv-stat > .pv-go {
+    display: none;
+  }
+  .pv-cells {
+    gap: 3px;
+    height: auto;
+  }
+  .pv-cell {
+    width: 10px;
+    height: 10px;
+  }
+  .pv-title {
+    gap: 4px;
+  }
+  .pv-title b {
+    font-size: 12px;
+  }
+  #podsView .pv-block,
+  #podsView .pv-block.big {
+    padding: 9px;
+  }
+  .pv-block.big b {
+    font-size: 14px;
+  }
+  .pv-block.big em {
+    font-size: 19px;
+  }
+  .pv-activity .pv-stat > span:last-child svg {
+    display: none;
+  }
+}
+#podsView .pv-block {
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  line-height: 1.2;
+}
+.pv-body {
+  margin: 0;
+  scrollbar-gutter: auto;
+}
+#podsView .pv-block b {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.pv-led {
+  flex-shrink: 0;
+}
+@media (max-width: 375px) {
+  #podsView .pv-status button {
+    padding-inline: 3px;
+    gap: 3px;
+  }
+  .pv-status i {
+    display: none;
+  }
+  .pv-stat {
+    gap: 4px;
+  }
+  .pv-stat svg {
+    display: none;
+  }
+  .pv-cap .pv-hint {
+    gap: 2px;
+  }
+  .pv-activity .pv-stat > span:first-child {
+    font-size: 11px;
+  }
+}
+.pv-tools {
+  border: 0;
+  padding-bottom: 5px;
+}
+.pv-strip {
+  padding: 0 23px;
+}
+.pv-cap {
+  height: 45px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--edge);
+}
+.pv-tabs {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  gap: 20px;
+}
+#podsView .pv-tabs button {
+  color: var(--dim);
+  position: relative;
+  padding: 0 3px;
+  gap: 7px;
+  font-weight: 480;
+  font-size: 13px;
+}
+#podsView .pv-tabs button:hover {
+  color: var(--ink);
+}
+#podsView .pv-tabs button[aria-pressed="true"] {
+  color: var(--color-explorer-lit);
+}
+.pv-tabs button[aria-pressed="true"]:after {
+  position: absolute;
+  bottom: -1px;
+  left: -3px;
+  right: -3px;
+  height: 2px;
+  content: "";
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-explorer-ring) 15%,
+    var(--color-explorer-ink) 50%,
+    var(--color-explorer-ring) 85%,
+    transparent
+  );
+  filter: drop-shadow(0 -2px 5px var(--color-explorer-glow));
+}
+#podsView button:focus-visible {
+  outline: 1px solid var(--lit);
+  outline-offset: -2px;
+}
+#podsView .pv-tabs button:focus-visible {
+  border-radius: 6px;
+}
+.pv-tabs svg {
+  width: 15px;
+}
+.pv-detail h3 {
+  margin-top: 0;
+}
+@media (max-width: 740px) {
+  .pv-strip {
+    padding: 0 14px;
+  }
+  .pv-tabs {
+    gap: 13px;
+  }
+}
+@media (max-width: 540px) {
+  #podsView {
+    height: calc(100dvh - 16px);
+  }
+  .pv-strip {
+    padding: 0 10px;
+  }
+  .pv-cap {
+    margin-bottom: 11px;
+    height: 43px;
+  }
+  .pv-tabs {
+    width: 100%;
+    justify-content: space-around;
+    gap: 0;
+  }
+  .pv-cap:has(.pv-tabs) .pv-hint {
+    display: none;
+  }
+  #podsView .pv-tabs button {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .pv-find input {
+    font-size: 12px;
+  }
+}
+@media (min-width: 850px) {
+  .pv-cells {
+    gap: 2.75px;
+  }
+  .pv-cells .pv-cell {
+    width: 11.5px;
+    height: 11.5px;
+  }
+}
+@media (max-width: 540px) {
+  #podsView {
+    height: calc(100dvh - 16px);
+  }
+  .pv-cap:has(.pv-tabs):has(.pv-hint) {
+    height: auto;
+    flex-direction: column;
+    gap: 0;
+    border-bottom: 0;
+  }
+  .pv-cap:has(.pv-tabs) .pv-hint {
+    display: flex;
+    align-self: flex-end;
+    margin-top: 8px;
+    font-size: 10.5px;
+  }
+  .pv-tabs {
+    height: 42px;
+    border-bottom: 1px solid var(--edge);
+  }
+  .pv-cap:has(.pv-tabs) {
+    border-bottom: 0;
+  }
+  .pv-cap .pv-cell {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+  }
+}
+#fleet {
+  --dim: var(--color-explorer-dim);
+  --soft: var(--color-explorer-soft);
+  --edge: var(--color-explorer-edge);
+  --purple: var(--color-explorer-lit);
+  width: min(818px, 100vw - 24px);
+  max-width: none;
+  max-height: calc(100dvh - 30px);
+  padding: 0;
+  color: var(--color-explorer-ink);
+  font-size: 13px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  background: var(--color-explorer-surface);
+  box-shadow: 0 25px 130px var(--color-explorer-overlay);
+  border-radius: 18px;
+  border: 1px solid var(--color-explorer-edge);
+}
+#fleet button {
+  font: inherit;
+  color: inherit;
+}
+#fleet button:focus-visible,
+#fleet label:focus-within {
+  outline: 1px solid var(--purple);
+  outline-offset: -2px;
+}
+#fleet svg {
+  flex-shrink: 0;
+}
+.v-head,
+.v-hostgrid section > div:first-child,
+.v-line,
+.v-line > span,
+.v-line label,
+.v-row,
+.v-meta,
+.v-charts span,
+.v-bottom,
+.v-info,
+.v-info span,
+.v-when,
+.v-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.v-head {
+  padding: 21px 23px 20px;
+  gap: 11px;
+}
+.v-head h2 {
+  font-size: 20px;
+  letter-spacing: -0.65px;
+  font-weight: 575;
+}
+.v-soft,
+.v-when,
+.v-info,
+.v-meta,
+.v-bottom,
+.v-line small,
+.v-hostgrid small,
+.v-charts small,
+.v-sum,
+.v-title > span {
+  font-size: 12px;
+  color: var(--dim);
+  font-weight: 410;
+}
+.v-when {
+  margin-left: auto;
+}
+.v-emblem {
+  width: 35px;
+  height: 35px;
+  border-radius: 10px;
+  background: linear-gradient(120deg, var(--color-explorer-selected), var(--color-explorer-edge));
+  color: var(--purple);
+  border: 1px solid var(--color-explorer-hover);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.v-emblem svg {
+  width: 19px;
+  height: 19px;
+}
+.v-scroll {
+  padding: 0 23px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-explorer-selected) transparent;
+  overscroll-behavior: contain;
+}
+.v-hostgrid,
+.v-charts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.v-hostgrid section {
+  min-width: 0;
+  background: linear-gradient(135deg, var(--color-explorer-raised), var(--color-explorer-low));
+  padding: 15px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.v-hostgrid section > div:first-child {
+  color: var(--soft);
+  font-size: 12px;
+  margin-bottom: 9px;
+}
+.v-hostgrid section > div:first-child span {
+  margin-left: auto;
+}
+.v-hostgrid section > div:first-child svg {
+  color: var(--color-explorer-soft);
+}
+.v-hostgrid b {
+  font-size: 25px;
+  letter-spacing: -1px;
+  font-weight: 550;
+  margin-right: 3px;
+}
+.usage-trace {
+  display: block;
+  height: 46px;
+  width: 100%;
+  margin-top: 4px;
+}
+.v-bar {
+  height: 6px;
+  background: var(--color-explorer-selected);
+  border-radius: 6px;
+  margin: 15px 0 10px;
+  overflow: hidden;
+}
+.v-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(95deg, var(--color-explorer-ring), var(--color-explorer-lit));
+}
+.v-line {
+  justify-content: space-between;
+  margin: 24px 0 13px;
+  font-size: 15px;
+  font-weight: 530;
+  letter-spacing: -0.25px;
+}
+.v-line svg {
+  color: var(--dim);
+}
+.v-line small {
+  margin-left: 4px;
+  letter-spacing: 0;
+}
+.v-line label {
+  background: var(--color-explorer-inset);
+  border: 1px solid var(--edge);
+  padding: 0 10px;
+  height: 31px;
+  border-radius: 8px;
+}
+.v-line input {
+  width: 110px;
+  font-size: 12px;
+  font-weight: 400;
+  outline: none;
+  min-width: 0;
+  color: var(--soft);
+}
+.v-machine {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--color-explorer-low);
+  margin-bottom: 9px;
+}
+.v-machine.v-open {
+  border-color: var(--color-explorer-hover);
+  background: linear-gradient(130deg, var(--color-explorer-raised), var(--color-explorer-low) 60%);
+}
+#fleet .v-row {
+  display: grid;
+  grid-template-columns: 35px minmax(130px, 1fr) 100px 75px 110px 20px;
+  text-align: left;
+  width: 100%;
+  gap: 13px;
+  padding: 15px 17px;
+  border-radius: 11px;
+}
+#fleet .v-row:hover {
+  background: var(--color-explorer-shine);
+}
+.v-row > svg {
+  color: var(--dim);
+  justify-self: end;
+}
+.v-open .v-row > svg {
+  transform: rotate(180deg);
+}
+.v-title b {
+  font-size: 15px;
+  font-weight: 530;
+  letter-spacing: -0.3px;
+  overflow-wrap: anywhere;
+}
+.v-title small {
+  color: var(--purple);
+  font-size: 10.5px;
+  background: var(--color-explorer-selected);
+  border-radius: 5px;
+  padding: 2px 6px;
+  margin-left: 8px;
+  vertical-align: 2px;
+}
+.v-title > span,
+.v-sum b {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+}
+.v-sum {
+  text-align: right;
+  font-size: 11px;
+}
+.v-sum b {
+  font-weight: 490;
+  color: var(--color-explorer-ink);
+  font-size: 13px;
+  margin: 0 0 3px;
+}
+.v-status {
+  font-size: 11.5px;
+  color: var(--color-explorer-lit);
+  gap: 6px;
+}
+.v-status i {
+  height: 6px;
+  width: 6px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.v-down {
+  color: var(--dim);
+}
+.v-contents {
+  margin: 0 17px;
+  border-top: 1px solid var(--color-explorer-edge);
+}
+.v-charts {
+  padding: 15px 0 10px;
+  gap: 24px;
+}
+.v-charts > div {
+  min-width: 0;
+}
+.v-charts span,
+.v-meta,
+.v-info,
+.v-bottom {
+  justify-content: space-between;
+}
+.v-charts span {
+  font-size: 12px;
+  color: var(--soft);
+}
+.v-charts strong {
+  font-weight: 480;
+  color: var(--color-explorer-ink);
+}
+.v-charts .usage-trace {
+  height: 37px;
+  margin-top: 8px;
+}
+.v-charts .v-bar {
+  margin: 14px 0 6px;
+}
+.v-meta {
+  padding: 4px 0 12px;
+  min-height: 34px;
+  overflow-wrap: anywhere;
+}
+#fleet .v-pods {
+  border-radius: 7px;
+  color: var(--color-explorer-lit);
+  background: var(--color-explorer-selected);
+  border: 1px solid var(--color-explorer-hover);
+  padding: 6px 9px;
+  gap: 6px;
+  white-space: nowrap;
+}
+.v-pods svg {
+  width: 14px;
+  height: 14px;
+}
+#fleet .v-pods:hover {
+  background: var(--color-explorer-hover);
+}
+.v-info {
+  margin: 18px 0 21px;
+}
+.v-bottom {
+  padding: 13px 23px;
+  border-top: 1px solid var(--edge);
+  font-size: 11.5px;
+}
+.v-missing {
+  padding: 16px 0;
+  text-align: center;
+  color: var(--dim);
+}
+@media (max-width: 690px) {
+  #fleet {
+    width: calc(100vw - 12px);
+    max-height: calc(100dvh - 14px);
+  }
+  .v-head,
+  .v-bottom {
+    padding: 12px;
+    gap: 7px;
+  }
+  .v-scroll {
+    padding: 0 11px;
+  }
+  .v-hostgrid {
+    gap: 5px;
+  }
+  .v-hostgrid section {
+    padding: 9px 8px;
+    border-radius: 9px;
+  }
+  .v-hostgrid section > div:first-child {
+    font-size: 11px;
+    gap: 2px;
+    margin-bottom: 3px;
+  }
+  .v-hostgrid section > div:first-child span {
+    font-size: 10px;
+  }
+  .v-hostgrid section > div:first-child svg,
+  .v-line small,
+  .v-line > span > svg,
+  .v-info svg,
+  .v-sum {
+    display: none;
+  }
+  .v-hostgrid b {
+    display: block;
+    font-size: 19px;
+  }
+  .v-hostgrid small,
+  .v-info span,
+  .v-bottom,
+  .v-meta,
+  .v-title > span,
+  .v-status,
+  .v-charts small,
+  .v-soft,
+  .v-when {
+    font-size: 10.5px;
+  }
+  .v-hostgrid .usage-trace {
+    height: 30px;
+  }
+  .v-hostgrid .v-bar {
+    margin: 8px 0 5px;
+  }
+  .v-hostgrid section:last-child small:last-child {
+    display: none;
+  }
+  .v-line {
+    font-size: 14px;
+    margin: 16px 0 10px;
+  }
+  .v-line input {
+    width: 80px;
+  }
+  #fleet .v-row {
+    grid-template-columns: 30px 1fr auto 15px;
+    padding: 13px 9px;
+    gap: 7px;
+  }
+  .v-title b {
+    font-size: 13px;
+  }
+  .v-emblem {
+    height: 30px;
+    width: 30px;
+  }
+  .v-title small {
+    margin-left: 5px;
+  }
+  .v-contents {
+    margin: 0 10px;
+  }
+  .v-charts {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .v-charts > div:last-child {
+    grid-column: span 2;
+  }
+  .v-charts span {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .v-charts .v-bar {
+    margin: 7px 0 4px;
+  }
+  .v-info {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+}
+@media (max-width: 430px) {
+  .v-hostgrid section:not(:first-child) > div:first-child span {
+    display: none;
+  }
+  .v-soft {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  .v-title small,
+  .v-status i {
+    display: none;
+  }
+  .v-hostgrid small {
+    font-size: 9px;
+  }
+  .v-meta {
+    flex-wrap: wrap;
+  }
+}
+.v-hostgrid b {
+  margin-right: 6px;
+}
+.v-charts strong {
+  color: var(--color-explorer-soft);
+}
+@media (max-width: 690px) {
+  .v-hostgrid b {
+    margin-right: 0;
+  }
+  .v-head h2 {
+    font-size: 17px;
+  }
+}
+
+#podsView .pv-header,
+.v-head {
+  padding-right: 50px;
+}
+#podsView button,
+#fleet button {
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+#podsView button:not(.pv-card, .pv-block, .pod-row),
+#fleet .v-pods {
+  display: inline-flex;
+}
+#podsView .pv-block {
+  align-items: flex-start;
+  justify-content: space-between;
+}
+#podsView .pv-card {
+  align-items: stretch;
+  justify-content: space-between;
+}
+#fleet svg:not(.usage-trace svg),
+#podsView svg:not(.usage-trace svg) {
+  width: 16px;
+  height: 16px;
+}
+#podsView .pv-stat svg {
+  max-width: 14px;
+  max-height: 14px;
+}
+#podsView .pv-card b,
+#podsView .pv-title b {
+  line-height: 1.3;
+}
+#podsView .pv-tools {
+  flex-wrap: wrap;
+}
+#podsView .pv-find {
+  min-width: 110px;
+}
+#podsView .pv-choose {
+  max-width: 190px;
+}
+#podsView .pv-cell {
+  background: var(--primary);
+}
+#podsView .pv-cell.critical {
+  background: var(--health-critical);
+  opacity: 1 !important;
+}
+#podsView .pv-cell.warning {
+  background: var(--health-warning);
+  opacity: 1 !important;
+}
+#podsView .pv-body {
+  overflow-x: hidden;
+}
+#podsView .pv-label {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.usage-trace,
+.trace-empty {
+  display: block;
+  position: relative;
+  height: 34px;
+  width: 100%;
+  min-width: 0;
+}
+.usage-trace svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.trace-empty {
+  font-size: 11px;
+  color: var(--dim);
+  display: grid;
+  align-items: center;
+}
+.pv-hist .usage-trace {
+  height: 70px;
+  margin: 10px 0;
+}
+#podsView .pv-mosaic {
+  margin: 0;
+  overflow: hidden;
+}
+#podsView .pv-detail small {
+  color: var(--dim);
+}
+#podsView .pv-detail h3 {
+  font-weight: 560;
+}
+#podsView .pv-title .pod-dot {
+  flex-shrink: 0;
+}
+#podsView .pv-card .pv-stat {
+  min-height: 16px;
+}
+#podsView .pv-activity {
+  gap: 5px;
+}
+@media (max-width: 740px) {
+  #podsView .pv-choose {
+    max-width: 49%;
+  }
+  #podsView .pv-find {
+    min-width: 42%;
+  }
+}
+@media (max-width: 540px) {
+  #podsView .pv-header {
+    padding-right: 40px;
+  }
+  #podsView .pv-status {
+    gap: 0;
+  }
+  #podsView .pv-status button {
+    gap: 4px;
+    padding-inline: 5px;
+  }
+  #podsView .pv-cap {
+    height: auto;
+    min-height: 40px;
+  }
+  #podsView .pv-tabs {
+    justify-content: space-between;
+  }
+}
+@media (max-width: 375px) {
+  #podsView .pv-status button {
+    padding-inline: 2px;
+    font-size: 10px;
+  }
+  #podsView .pv-tabs button {
+    gap: 2px;
+  }
+}
+.pv-block em {
+  font-style: normal;
+}
+#podsView .pv-blockname {
+  overflow: hidden;
+}
+#podsView .pv-hint {
+  white-space: nowrap;
+}
+#podsView .pv-stat span {
+  white-space: nowrap;
+}
+#podsView .pv-bottom {
+  flex-shrink: 0;
+}
+@media (max-width: 540px) {
+  #podsView .pv-choose {
+    flex: 1 1 44%;
+  }
+  #podsView .pv-find {
+    flex: 1 1 0;
+  }
+  #podsView .pv-bottom {
+    padding-block: 9px;
+  }
+}
