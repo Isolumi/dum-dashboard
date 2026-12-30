@@ -361,9 +361,23 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: min(185%, 100% + max(4rem, 65cqw - 34.5rem));
+  /* Leave room for the logo and clock on either side of the centered field. */
+  width: min(250%, 100cqw - 19rem);
   height: 36px;
   filter: drop-shadow(0 0 2px rgb(var(--aurora-mist))) drop-shadow(0 0 5px rgb(var(--aurora-mist)));
+}
+@container topbar (width >= 52rem) {
+  .jump-strands {
+    width: min(250%, 100cqw - 25rem);
+  }
+  .dashboard-header:has([role="status"]) .jump-strands {
+    width: min(250%, 100cqw - 30rem);
+  }
+}
+@container topbar (width >= 60rem) {
+  .dashboard-header:has([role="status"]) .jump-strands {
+    width: min(250%, 100cqw - 39rem);
+  }
 }
 /* Frost only the strands beneath the field. The dust sits above this layer. */
 .jump-aurora::after {
