@@ -159,6 +159,7 @@ export interface PodContainerImageEvidence {
 }
 
 export interface PodSummary {
+  phase?: string;
   name: string;
   namespace: string;
   status: HealthStatus;

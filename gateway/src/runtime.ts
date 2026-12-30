@@ -18,6 +18,7 @@ const productionRuntime: ProductionGatewayRuntime = {
 };
 
 export interface ProductionGatewayDependencies {
+  machineMetrics?: PrometheusProvider;
   kubernetesProvider: KubernetesProvider;
   applications: readonly ApplicationCatalogEntry[];
   providers: {
@@ -49,7 +50,10 @@ export async function createProductionGatewayDependencies(
     ...new Set(catalog.applications.map(({ argoApplication }) => argoApplication)),
   ].map((applicationName) => new ArgoProvider({ applicationName, environment }));
   const cluster: Provider<unknown>[] = [kubernetesProvider];
-  if (prometheusUrl) cluster.push(new PrometheusProvider({ baseUrl: prometheusUrl }));
+  const machineMetrics = prometheusUrl
+    ? new PrometheusProvider({ baseUrl: prometheusUrl })
+    : undefined;
+  if (machineMetrics) cluster.push(machineMetrics);
   const serviceProbeProvider: Provider<unknown> = {
     source: "service-probe",
     async collect(signal) {
@@ -59,6 +63,7 @@ export async function createProductionGatewayDependencies(
 
   return {
     kubernetesProvider,
+    machineMetrics,
     applications: catalog.applications,
     providers: {
       cluster,

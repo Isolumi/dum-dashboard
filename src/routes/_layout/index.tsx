@@ -28,7 +28,7 @@ function OverviewPage() {
   const agenda = ["calendar", "buy-list"];
   const side = tools
     .map((t) => t.id)
-    .filter((id) => ![...primary, ...agenda, "cameras"].includes(id));
+    .filter((id) => ![...primary, ...agenda, "cameras", "homelab"].includes(id));
   const renderCards = (ids: string[]) =>
     ids.map((id) => {
       const tool = tools.find((t) => t.id === id);
@@ -45,7 +45,7 @@ function OverviewPage() {
           {renderCards(agenda)}
         </div>
         <div className="contents min-w-0 grid-cols-1 items-start gap-3.5 @[67rem]:grid">
-          <PcCard />
+          <PcCard>{renderCards(["homelab"])}</PcCard>
           {renderCards([...side, "cameras"])}
         </div>
       </div>

@@ -1,16 +1,13 @@
-import { useCallback, useState } from "react";
-import { History, Monitor, Power, ChevronRight } from "lucide-react";
-import { Link } from "@tanstack/react-router";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { Monitor, Power } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "#/components/ui/dialog";
 import { usePcFeed } from "./usePcFeed";
-import { graph, windowMs } from "./timeline";
-import { HistoryChart } from "./HistoryChart";
-import { getClusterSnapshot } from "#/homelab/homelab.functions";
-import { useHomelabSnapshot } from "#/homelab/useHomelabSnapshot";
-import { controlPc } from "./pc.functions";
+import { windowMs } from "./timeline";
+import { RangePicker, MachineCharts, unit, type Metric } from "./HistoryChart";
+import { useMachineRange, useReadings } from "./useMachineRange";
+import { controlPc, readHistory } from "./pc.functions";
 import type { Snapshot } from "./contract";
-
 const labels = {
   online: "Online",
   offline: "Offline",
@@ -26,96 +23,17 @@ const failures = {
   unconfirmed: "Couldn’t confirm the command. Check the PC before trying again.",
 };
 
-function Metric({
-  label,
-  samples,
-  values,
-  value,
-  detail,
-}: {
-  label: string;
-  samples: Snapshot["samples"];
-  values: (number | null)[];
-  value: string;
-  detail: string;
-}) {
-  const end = samples.at(-1)?.time ?? 0;
-  const { line, area } = graph(
-    samples.map((s, i) => ({ time: s.time, value: values[i] })),
-    end - windowMs,
-    end,
+const windows = { "1h": 60, "24h": 1440, "7d": 10080 } as const;
+const empty: Snapshot["samples"] = [];
+export function PcCard({ children }: { children?: ReactNode }) {
+  const control = useMachineRange("lumilumi");
+  const minutes = control.range === "5m" ? null : windows[control.range];
+  const history = useReadings(
+    control.range,
+    minutes === 60 ? 30000 : 120000,
+    (signal) => readHistory({ data: minutes!, signal }),
+    minutes !== null,
   );
-  return (
-    <div className="grid grid-cols-[2rem_minmax(0,1fr)_4.5rem_3rem] items-center gap-2 text-[13px] tabular-nums">
-      <span>{label}</span>
-      <svg
-        aria-hidden
-        viewBox="0 0 100 26"
-        preserveAspectRatio="none"
-        className="h-7 w-full text-primary"
-      >
-        {area && (
-          <>
-            <defs>
-              <linearGradient
-                id={"pc-" + label}
-                x1="0"
-                x2="0"
-                y1="0"
-                y2="1"
-                gradientUnits="objectBoundingBox"
-              >
-                <stop stopColor="currentColor" stopOpacity=".22" />
-                <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <path d={area} fill={`url(#pc-${label})`} />
-          </>
-        )}
-        {line && (
-          <path
-            d={line}
-            strokeLinecap="round"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.25"
-            vectorEffect="non-scaling-stroke"
-          />
-        )}
-      </svg>
-      <span className="text-right">{value}</span>
-      <span className="text-right text-xs text-muted-foreground">{detail}</span>
-    </div>
-  );
-}
-
-function MachineMetrics() {
-  const { snapshot, error } = useHomelabSnapshot((signal) => getClusterSnapshot({ signal }), null, {
-    view: "cluster",
-  });
-  const metrics = snapshot?.data?.resources.current;
-  return (
-    <Link to="/homelab/cluster" className="mt-3 block border-t pt-3 hover:text-primary">
-      dumachine ↗
-      <div className="mt-1 flex flex-wrap gap-3 text-muted-foreground">
-        {metrics?.length
-          ? metrics.map((m) => (
-              <span key={m.resource}>
-                {m.resource.toUpperCase()} {unit(m.usagePercent, "%")}
-              </span>
-            ))
-          : "No readings"}
-        {(error || snapshot?.stale) && " · Stale"}
-      </div>
-    </Link>
-  );
-}
-function unit(n: number | null | undefined, suffix: string) {
-  return n == null ? "—" : Math.round(n * 10) / 10 + suffix;
-}
-
-export function PcCard() {
-  const [details, setDetails] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [ack, setAck] = useState(false);
   const [sending, setSending] = useState(false);
@@ -126,8 +44,73 @@ export function PcCard() {
   }, []);
   const { pc, setPc, live, ticket } = usePcFeed(sending, resetPower);
   const state = live && pc ? pc.state : "unknown";
-  const samples = pc?.samples ?? [];
+  const samples = pc?.samples ?? empty;
   const last = samples.at(-1);
+  const past = history.data;
+  const metrics = useMemo<Metric[]>(() => {
+    const points = (field: 3 | 4 | 5, read: (s: Snapshot["samples"][number]) => number | null) =>
+      minutes === null
+        ? samples.map((s) => ({ time: s.time, value: read(s) }))
+        : (past?.points ?? []).map((row) => ({
+            time: row[0],
+            end: row[1],
+            count: row[2],
+            value: row[field],
+            partial: row[1] - row[0] > (row[2] - 1) * 2000 + 1500,
+          }));
+    const rows: Metric[] = [
+      {
+        label: "CPU",
+        detail: unit(last?.temp, "°C"),
+        value: unit(last?.cpu, "%"),
+        points: points(3, (s) => s.cpu),
+      },
+      {
+        label: "GPU",
+        detail: unit(last?.gpuTemp, "°C"),
+        value: unit(last?.gpu, "%"),
+        points: points(4, (s) => s.gpu),
+      },
+      {
+        label: "RAM",
+        detail: unit(last ? Math.round((last.ram * 100) / last.total) : null, "%"),
+        value: unit(last?.ram, " GiB"),
+        points: points(5, (s) => (100 * s.ram) / s.total),
+      },
+    ];
+    if (minutes === null && last) {
+      const wattsMax = Math.max(1, ...samples.map((s) => s.watts ?? 0));
+      rows.push(
+        {
+          label: "VRAM",
+          value: "",
+          detail: "",
+          points: samples.map((s) => ({
+            time: s.time,
+            value: s.capacity && s.vram != null ? (s.vram * 100) / s.capacity : null,
+          })),
+        },
+        {
+          label: "GPU power",
+          value: "",
+          detail: "",
+          points: samples.map((s) => ({
+            time: s.time,
+            value: s.watts != null ? (s.watts * 100) / wattsMax : null,
+          })),
+          format: (v) => unit((v * wattsMax) / 100, " W"),
+        },
+      );
+    }
+    return rows;
+  }, [last, samples, past, minutes]);
+  const end = last?.time ?? 0;
+  const chartWindow =
+    minutes === null
+      ? { start: end - windowMs, end, step: 2000 }
+      : past
+        ? { start: past.start, end: past.end, step: 2000 }
+        : undefined;
   const warning = last?.busy !== false;
   const wake = state === "offline";
   async function send(action: "wake" | "shutdown") {
@@ -152,18 +135,19 @@ export function PcCard() {
     }
   }
   return (
-    <section aria-label="lumilumi" className="min-w-0 rounded-lg border bg-card p-4">
-      <div className="flex flex-wrap items-center gap-2">
+    <section aria-label="lumilumi" className="machine-card min-w-0 rounded-lg border bg-card">
+      <div className="machine-heading">
         <Monitor aria-hidden className="size-4 text-primary" />
         <h2 className="text-sm font-semibold">lumilumi</h2>
         <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           {state === "online" && <span className="size-1.5 rounded-full bg-primary" />}
           {!live && pc ? "Last known" : live === undefined ? "" : labels[state]}
         </span>
+        <RangePicker control={control} />
         <Button
           size="sm"
           variant="outline"
-          className="ml-auto"
+          className="machine-action"
           disabled={!ticket || sending}
           aria-label={wake ? "Wake lumilumi" : "Power options for lumilumi"}
           onClick={() => {
@@ -178,7 +162,7 @@ export function PcCard() {
           {wake ? "Wake" : "Power"}
         </Button>
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">Ryzen 9 9900X · RTX 5090</p>
+
       {message && (
         <p role="alert" className="mt-2 text-xs text-destructive">
           {message}
@@ -189,69 +173,40 @@ export function PcCard() {
           Waiting for connection…
         </p>
       )}
-      {last ? (
-        <div className="my-2 grid gap-2">
-          <Metric
-            samples={samples}
-            label="CPU"
-            values={samples.map((s) => s.cpu)}
-            value={unit(last.cpu, "%")}
-            detail={unit(last.temp, "°C")}
-          />
-          <Metric
-            samples={samples}
-            label="GPU"
-            values={samples.map((s) => s.gpu)}
-            value={unit(last.gpu, "%")}
-            detail={unit(last.gpuTemp, "°C")}
-          />
-          <Metric
-            samples={samples}
-            label="RAM"
-            values={samples.map((s) => (s.ram / s.total) * 100)}
-            value={unit(last.ram, " GiB")}
-            detail={unit(Math.round((last.ram / last.total) * 100), "%")}
-          />
-        </div>
+      {last || minutes !== null ? (
+        <>
+          <MachineCharts
+            control={control}
+            metrics={metrics}
+            window={chartWindow}
+            failed={history.failed}
+            refresh={minutes === null ? undefined : history.refresh}
+          >
+            {last && (
+              <>
+                <span>GPU power · {unit(last.watts, " W")}</span>
+                <span>
+                  VRAM · {unit(last.vram, "")} / {unit(last.capacity, " GiB")}
+                </span>
+                <span>
+                  RAM · {last.ram} / {last.total} GiB
+                </span>
+                <span>Last reading · {new Date(last.time).toLocaleString()}</span>
+              </>
+            )}
+          </MachineCharts>
+          {last && state !== "online" && (
+            <p className="text-xs text-muted-foreground">
+              Last reading · {new Date(last.time).toLocaleString()}
+            </p>
+          )}
+        </>
       ) : (
-        <p className="my-4 text-xs text-muted-foreground">
+        <p className="my-3 text-xs text-muted-foreground">
           {wake ? "Wake to see hardware readings." : "No readings yet."}
         </p>
       )}
-      <div className="mt-3 flex items-center justify-between gap-1 border-t pt-2 text-xs">
-        <span className="flex items-center gap-1 text-muted-foreground">
-          <History aria-hidden className="size-3.5" />
-          {last
-            ? `${state === "online" ? "5 min" : "Last reading"} · ${new Date(last.time).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" })}`
-            : "Hardware"}
-        </span>
-        <button
-          type="button"
-          className="flex items-center gap-1 py-1 text-primary"
-          aria-expanded={details}
-          onClick={() => setDetails(!details)}
-        >
-          Details
-          <ChevronRight aria-hidden className={details ? "size-4 rotate-90" : "size-4"} />
-        </button>
-      </div>
-      {details && (
-        <div className="mt-2 text-xs">
-          {last && (
-            <div className="grid gap-2 text-muted-foreground">
-              <p>
-                VRAM · {unit(last.vram, "")} / {unit(last.capacity, " GiB")}
-              </p>
-              <p>GPU power · {unit(last.watts, " W")}</p>
-              <p>
-                RAM · {last.ram} / {last.total} GiB
-              </p>
-            </div>
-          )}
-          <HistoryChart samples={samples} />
-          <MachineMetrics />
-        </div>
-      )}
+      {children}
       <Dialog open={confirm} onOpenChange={setConfirm}>
         <DialogContent className="max-w-sm">
           <DialogTitle>Shut down lumilumi?</DialogTitle>
