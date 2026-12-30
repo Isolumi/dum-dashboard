@@ -2,19 +2,25 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { useLastGood } from "#/hooks/useLastGood";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, Clock3, Server } from "lucide-react";
+import { ArrowUpRight, Server } from "lucide-react";
 
-import type { OverviewSnapshot } from "@shared/homelab/contracts";
-import { Skeleton } from "#/components/ui/skeleton";
-import { getHomelabOverview } from "#/homelab/homelab.functions";
+import { RangePicker, MachineCharts, unit, type Metric } from "#/pc/HistoryChart";
+import { useMachineRange, useReadings } from "#/pc/useMachineRange";
+import { usePodMap } from "#/homelab/PodMap";
+
+import {
+  getMachineOverview,
+  getMachineHistory,
+  type MachineSnapshot,
+} from "#/homelab/homelab.functions";
 import { useHomelabSnapshot } from "#/homelab/useHomelabSnapshot";
 import type { ToolEntry } from "#/tools/registry";
-import { formatSnapshotAge, StatusBadge } from "./-StatusBadge";
+import { formatSnapshotAge, getHealthStatusLabel } from "./-StatusBadge";
 
-function isOverviewSnapshot(value: unknown): value is OverviewSnapshot {
+function isMachineSnapshot(value: unknown): value is MachineSnapshot {
   if (!value || typeof value !== "object") return false;
 
-  const snapshot = value as Partial<OverviewSnapshot>;
+  const snapshot = value as Partial<MachineSnapshot>;
   return (
     typeof snapshot.observedAt === "string" &&
     typeof snapshot.stale === "boolean" &&
@@ -34,72 +40,6 @@ function isOverviewSnapshot(value: unknown): value is OverviewSnapshot {
   );
 }
 
-function CardFrame({ children }: { children: React.ReactNode }) {
-  return (
-    <Link
-      to="/homelab"
-      aria-label="Open Homelab overview"
-      className="block rounded-lg border border-border bg-card outline-none transition-colors duration-150 hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
-    >
-      <div className="p-4">{children}</div>
-    </Link>
-  );
-}
-
-function CardHeader({ status }: { status: OverviewSnapshot["status"] }) {
-  return (
-    <div className="flex items-start justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-          <Server className="size-4" aria-hidden="true" />
-        </div>
-        <div>
-          <p className="text-sm font-semibold text-foreground">Homelab</p>
-          <p className="text-xs text-muted-foreground">dumachine · read only</p>
-        </div>
-      </div>
-      <StatusBadge status={status} />
-    </div>
-  );
-}
-
-function UnavailableHomelabCard() {
-  return (
-    <CardFrame>
-      <CardHeader status="unknown" />
-      <div className="mt-4 flex items-center gap-2 rounded-md border border-health-unknown/30 bg-health-unknown/5 px-3 py-2 text-xs text-health-unknown">
-        <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-        <span>Homelab snapshot unavailable</span>
-      </div>
-    </CardFrame>
-  );
-}
-
-function LoadingHomelabCard() {
-  return (
-    <CardFrame>
-      <div role="status" aria-label="Loading Homelab overview">
-        <span className="sr-only">Loading Homelab overview</span>
-        <div className="flex items-center justify-between gap-3" aria-hidden="true">
-          <div className="flex items-center gap-2.5">
-            <Skeleton className="size-8 motion-reduce:animate-none" />
-            <div className="grid gap-1.5">
-              <Skeleton className="h-4 w-20 motion-reduce:animate-none" />
-              <Skeleton className="h-3 w-32 motion-reduce:animate-none" />
-            </div>
-          </div>
-          <Skeleton className="h-6 w-16 rounded-full motion-reduce:animate-none" />
-        </div>
-        <div className="mt-4 grid grid-cols-3 gap-3" aria-hidden="true">
-          <Skeleton className="h-10 motion-reduce:animate-none" />
-          <Skeleton className="h-10 motion-reduce:animate-none" />
-          <Skeleton className="h-10 motion-reduce:animate-none" />
-        </div>
-      </div>
-    </CardFrame>
-  );
-}
-
 // Cache only the five counters visible on Overview. Never retain infrastructure
 // names, issue descriptions, source details, health verdicts or logs here.
 const count = z.number().int().nonnegative();
@@ -112,7 +52,7 @@ const countsSchema = z.object({
   issues: count,
 });
 type Counts = z.infer<typeof countsSchema>;
-function counters(snapshot: OverviewSnapshot | null): Counts | null {
+function counters(snapshot: MachineSnapshot | null): Counts | null {
   if (!snapshot?.data) return null;
   const { cluster, workloads, activeIssues } = snapshot.data;
   return {
@@ -125,66 +65,141 @@ function counters(snapshot: OverviewSnapshot | null): Counts | null {
   };
 }
 
-function LiveHomelabCard({ initialSnapshot }: { initialSnapshot: OverviewSnapshot | null }) {
+function LiveHomelabCard({ initialSnapshot }: { initialSnapshot: MachineSnapshot | null }) {
   const [saved, setSaved] = useState<Counts | null>(null);
   const cache = useLastGood("Homelab", "homelab-counts", countsSchema, setSaved);
   const { snapshot, refreshing, error } = useHomelabSnapshot(
-    (signal) => cache.read(getHomelabOverview({ signal })),
+    (signal) => cache.read(getMachineOverview({ signal })),
     initialSnapshot,
-    { view: "overview" },
+    { view: "machines" },
   );
   useEffect(() => {
     const values = counters(snapshot);
     if (values) cache.save(values, Date.parse(values.observedAt));
     if (error || (snapshot && !values)) cache.fail();
   }, [snapshot, cache, error]);
+  const control = useMachineRange("dumachine");
+  const history = useReadings(control.range, control.range === "5m" ? 30000 : 120000, (signal) =>
+    getMachineHistory({ data: control.range, signal }),
+  );
+  const series = history.data;
+  const inventory = usePodMap(snapshot?.data?.pods);
   const data = counters(snapshot) ?? saved;
-  if (!data) return refreshing && !error ? <LoadingHomelabCard /> : <UnavailableHomelabCard />;
+  const stale = !!(error || snapshot?.stale || !snapshot?.data);
   const displayStatus = error || !snapshot?.data ? "unknown" : snapshot.status;
+  const label = getHealthStatusLabel(displayStatus);
+  const freshness = error
+    ? "Refresh delayed"
+    : !snapshot?.data
+      ? "Refreshing"
+      : snapshot.stale
+        ? "Stale snapshot"
+        : "Live";
+  const metrics: Metric[] = (["cpu", "memory", "disk"] as const).map((resource, i) => {
+    const source = series?.[resource] ?? [];
+    const current =
+      snapshot?.data?.current?.find((m) => m.resource === resource)?.usagePercent ??
+      source.at(-1)?.value;
+    const capacity = [series?.cores, series?.ramGiB, series?.diskGiB][i];
+    const amount = capacity != null && current != null ? (capacity * current) / 100 : null;
+    return {
+      label: ["CPU", "RAM", "Disk"][i],
+      points: source.map((p) => ({ time: Date.parse(p.timestamp), value: p.value })),
+      bar: i === 2 ? current : undefined,
+      value:
+        amount == null
+          ? unit(current, "%")
+          : i === 0
+            ? amount.toFixed(2) + " core"
+            : unit(amount, " GiB"),
+      detail: amount == null ? "" : unit(current, "%"),
+    };
+  });
   return (
-    <CardFrame>
-      <CardHeader status={displayStatus} />
-      <div className="mt-4 grid grid-cols-3 divide-x divide-border/70">
-        <div className="pr-3">
-          <p className="text-lg font-semibold tabular-nums text-foreground">
-            {data.ready} / {data.nodes}
-          </p>
-          <p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">nodes ready</p>
-        </div>
-        <div className="px-3">
-          <p className="text-lg font-semibold tabular-nums text-foreground">
-            {data.healthy} / {data.workloads}
-          </p>
-          <p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">healthy workloads</p>
-        </div>
-        <div className="pl-3">
-          <p className="text-lg font-semibold tabular-nums text-foreground">{data.issues}</p>
-          <p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">
-            active {data.issues === 1 ? "issue" : "issues"}
-          </p>
-        </div>
-      </div>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <Clock3 className="size-3.5" aria-hidden="true" />
-          <time dateTime={data.observedAt} suppressHydrationWarning>
-            {formatSnapshotAge(data.observedAt)}
-          </time>
+    <div className="machine-lab">
+      <div className="machine-heading">
+        <Link
+          to="/homelab"
+          aria-label="Open Homelab overview"
+          className="flex items-center gap-1.5 hover:text-primary"
+        >
+          <Server aria-hidden className="size-4 text-primary" />
+          <h2 className="text-sm font-semibold">dumachine</h2>
+        </Link>
+        <span
+          role="status"
+          aria-label={"Status: " + label}
+          className={
+            "text-[11px] " +
+            (displayStatus === "critical"
+              ? "text-health-critical"
+              : displayStatus === "warning"
+                ? "text-health-warning"
+                : "text-muted-foreground")
+          }
+        >
+          <i className={"pod-dot " + (displayStatus === "healthy" ? "running" : displayStatus)} />
+          {label}
         </span>
-        <span aria-live="polite">
-          {error || (!snapshot?.data && !refreshing)
-            ? "Refresh delayed"
-            : !snapshot?.data
-              ? "Refreshing"
-              : snapshot.stale
-                ? "Stale snapshot"
-                : "Live"}
-        </span>
+        <RangePicker control={control} />
+        {inventory.trigger}
       </div>
-    </CardFrame>
+      {data ? (
+        <>
+          <MachineCharts
+            metrics={metrics}
+            control={control}
+            window={series}
+            failed={history.failed}
+            refresh={history.refresh}
+          >
+            <span>CPU · {unit(series?.cores, " cores")}</span>
+            <span>RAM · {unit(series?.ramGiB, " GiB")}</span>
+            <span>Disk · {unit(series?.diskGiB, " GiB")}</span>
+          </MachineCharts>
+          {inventory.map}
+          <Link to="/homelab" title={formatSnapshotAge(data.observedAt)} className="machine-health">
+            <span>
+              <b>
+                {data.ready} / {data.nodes}
+              </b>{" "}
+              <span>nodes ready</span>
+            </span>
+            <span>
+              <b>
+                {data.healthy} / {data.workloads}
+              </b>{" "}
+              <span>workloads</span>
+            </span>
+            <span className={data.issues ? "text-health-warning" : ""}>
+              <b>{data.issues}</b> <span>{data.issues === 1 ? "active issue" : "issues"}</span>
+            </span>
+            <ArrowUpRight aria-hidden className="size-3.5" />
+          </Link>
+          <div
+            className={
+              stale ? "mt-1 flex justify-between text-[11px] text-muted-foreground" : "sr-only"
+            }
+          >
+            <span>{freshness}</span>
+            <time dateTime={data.observedAt}>{formatSnapshotAge(data.observedAt)}</time>
+          </div>
+        </>
+      ) : refreshing && !error ? (
+        <div
+          role="status"
+          aria-label="Loading Homelab overview"
+          className="py-4 text-xs text-muted-foreground"
+        >
+          Loading Homelab overview…
+        </div>
+      ) : (
+        <div className="text-xs text-muted-foreground">Homelab snapshot unavailable</div>
+      )}
+    </div>
   );
 }
 
 export function HomelabBentoCard({ data }: { tool: ToolEntry; data: unknown }) {
-  return <LiveHomelabCard initialSnapshot={isOverviewSnapshot(data) ? data : null} />;
+  return <LiveHomelabCard initialSnapshot={isMachineSnapshot(data) ? data : null} />;
 }

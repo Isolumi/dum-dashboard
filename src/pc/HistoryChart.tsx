@@ -1,212 +1,244 @@
-import { useEffect, useState, useMemo } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
-import { readHistory } from "./pc.functions";
-import type { PcHistory, Snapshot } from "./contract";
-import { graph, inspect, windowMs } from "./timeline";
+import { Dialog, DialogContent, DialogTitle } from "#/components/ui/dialog";
+import { graph, gapMs, type Point } from "./timeline";
+import { ranges, type RangeControl } from "./useMachineRange";
 
-const windows = [5, 60, 1440, 10080] as const;
-const labels = ["5m", "1h", "24h", "7d"];
-const colors = ["text-chart-1", "text-chart-2", "text-chart-3"];
-const sensors = ["CPU", "GPU", "RAM"];
-function stamp(t: number, long: boolean, seconds = false) {
-  return new Date(t).toLocaleString([], {
-    ...(long ? { month: "short", day: "numeric" } : {}),
+export function unit(n: number | null | undefined, suffix: string) {
+  return n == null ? "—" : Math.round(n * 10) / 10 + suffix;
+}
+export function RangePicker({ control }: { control: RangeControl }) {
+  return (
+    <div role="group" aria-label={control.machine + " time range"} className="machine-range">
+      {ranges.map((range) => (
+        <button
+          type="button"
+          key={range}
+          aria-pressed={control.range === range}
+          onClick={() => control.select(range)}
+        >
+          {range}
+        </button>
+      ))}
+    </div>
+  );
+}
+type Reading = Point & { count?: number };
+export type Metric = {
+  label: string;
+  value: string;
+  detail: string;
+  points: Reading[];
+  bar?: number;
+  format?: (v: number) => string;
+};
+type ChartWindow = { start: number; end: number; step: number };
+type ChartProps = { metric: Metric; window: ChartWindow; large?: boolean };
+function stamp(at: number, day = true) {
+  return new Date(at).toLocaleString([], {
+    ...(day ? { month: "short", day: "numeric" } : {}),
     hour: "numeric",
     minute: "2-digit",
-    ...(seconds ? { second: "2-digit" } : {}),
+    second: "2-digit",
   });
 }
-
-export function HistoryChart({ samples }: { samples: Snapshot["samples"] }) {
-  const [minutes, setMinutes] = useState<(typeof windows)[number]>(5);
-  const [reload, setReload] = useState(0);
-  const [saved, setSaved] = useState<Partial<Record<number, PcHistory>>>({});
-  const [failed, setFailed] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [cursor, seek] = useState<number>();
-  useEffect(() => {
-    setFailed(false);
-    if (minutes === 5) {
-      setLoading(false);
-      return;
+export function readingAt(points: Reading[], at: number, step: number) {
+  const limit = (step === 2000 ? gapMs : step) / 2;
+  let nearest: Reading | undefined;
+  let distance = limit;
+  for (const p of points) {
+    const delta = Math.max(p.time - at, at - (p.end ?? p.time), 0);
+    if (delta <= distance) {
+      distance = delta;
+      nearest = p;
     }
-    const controller = new AbortController();
-    setLoading(true);
-    void readHistory({ data: minutes, signal: controller.signal })
-      .then((data) => {
-        if (!controller.signal.aborted) setSaved((old) => ({ ...old, [minutes]: data }));
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [minutes, reload]);
-  const past = saved[minutes];
-  const data = useMemo<PcHistory | undefined>(() => {
-    if (minutes !== 5) return past;
-    const end = samples.at(-1)?.time ?? 0;
-    return {
-      start: end - windowMs,
-      end,
-      bucket: 2000,
-      points: samples.map((s) => [s.time, s.time, 1, s.cpu, s.gpu, (100 * s.ram) / s.total]),
-    };
-  }, [past, minutes, samples]);
-  const charts = useMemo(
-    () =>
-      data &&
-      sensors.map(
-        (_, i) =>
-          graph(
-            data.points.map((p) => ({
-              time: p[0],
-              end: p[1],
-              value: p[i + 3],
-              partial: p[1] - p[0] > (p[2] - 1) * 2000 + 1500,
-            })),
-            data.start,
-            data.end,
-          ).line,
-      ),
-    [data],
+  }
+  return nearest;
+}
+function Chart({ metric, window: w, large }: ChartProps) {
+  const { points, label } = metric;
+  const [at, seek] = useState<number>();
+  const id = useId();
+  const { line, area } = useMemo(
+    () => graph(points, w.start, w.end, w.step === 2000 ? gapMs : w.step * 1.5),
+    [points, w.start, w.end, w.step],
   );
-  const points = data?.points ?? [];
-  const hit = cursor === undefined ? points.length - 1 : inspect(points, cursor);
-  const gap = hit === -1 && cursor !== undefined;
-  const index = gap ? points.length - 1 : hit;
-  const selected = points[index];
-  const long = minutes >= 1440;
+  const cursor = at === undefined ? undefined : Math.min(w.end, Math.max(w.start, at));
+  const point = cursor === undefined ? points.at(-1) : readingAt(points, cursor, w.step);
+  const percent = cursor === undefined ? 100 : (100 * (cursor - w.start)) / (w.end - w.start);
+  const value =
+    point?.value == null ? "No reading" : (metric.format?.(point.value) ?? unit(point.value, "%"));
+  const sample = point?.time ?? cursor;
+  const mean =
+    point?.count && point.count > 1
+      ? " – " + stamp(point.end!, false) + " · Mean of " + point.count + " samples"
+      : "";
+  const text =
+    sample == null
+      ? "No readings in this window"
+      : stamp(sample, w.end - w.start >= 86400000) + mean + " · " + value;
   return (
-    <div className="mt-3 space-y-2 border-t pt-3">
-      <div className="flex items-center gap-1">
-        <span className="mr-auto font-medium">History</span>
-        {windows.map((m, i) => (
-          <button
-            key={m}
-            type="button"
-            aria-pressed={minutes === m}
-            className="rounded-md px-1.5 py-1 text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
-            onClick={() => {
-              seek(undefined);
-              setMinutes(m);
-            }}
-          >
-            {labels[i]}
-          </button>
-        ))}
-        {minutes !== 5 && (
-          <button
-            type="button"
-            aria-label="Refresh PC history"
-            className="rounded-md p-1 hover:bg-accent"
-            disabled={loading}
-            onClick={() => {
-              seek(undefined);
-              setReload((n) => n + 1);
-            }}
-          >
-            <RefreshCw className="size-3.5" />
-          </button>
-        )}
-      </div>
-      {failed && <p>Couldn’t refresh history. Try again.</p>}
-      {data && selected ? (
+    <span
+      className={"machine-spark " + (large ? "enlarged" : "")}
+      onPointerDown={(e) => {
+        if (!large) return;
+        const box = e.currentTarget.getBoundingClientRect();
+        seek(w.start + ((e.clientX - box.left) / box.width) * (w.end - w.start));
+      }}
+      onPointerMove={(e) => {
+        if (metric.bar != null && !large) return;
+        if (e.pointerType === "touch" && !e.buttons) return;
+        const box = e.currentTarget.getBoundingClientRect();
+        seek(w.start + ((e.clientX - box.left) / box.width) * (w.end - w.start));
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType !== "touch" || !large) seek(undefined);
+      }}
+    >
+      {metric.bar != null && !large ? (
+        <span className="block h-1.5 overflow-hidden rounded-full bg-muted">
+          <span
+            className="block h-full rounded-full bg-current"
+            style={{ width: Math.min(100, Math.max(0, metric.bar)) + "%" }}
+          />
+        </span>
+      ) : (
+        <svg aria-hidden className="size-full" viewBox="0 0 100 26" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+              <stop stopColor="currentColor" stopOpacity=".23" />
+              <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path d={area} fill={"url(#" + id + ")"} />
+          <path
+            d={line}
+            stroke="currentColor"
+            fill="none"
+            vectorEffect="non-scaling-stroke"
+            strokeWidth={large ? 1.65 : 1.25}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )}
+      {cursor !== undefined && (
         <>
-          <div className="flex flex-wrap gap-x-3 text-[11px] tabular-nums">
-            {sensors.map((label, i) => (
-              <span key={label} className={colors[i]}>
-                {label} {gap || selected[i + 3] == null ? "—" : selected[i + 3]?.toFixed(1) + "%"}
-              </span>
-            ))}
-          </div>
-          <div
-            className="relative h-24 touch-pan-y rounded-md bg-muted/30"
-            onPointerDown={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
-              seek(data.start + ((e.clientX - r.left) / r.width) * (data.end - data.start));
-            }}
-            onPointerMove={(e) => {
-              if (e.pointerType === "touch" && !e.buttons) return;
-              const rect = e.currentTarget.getBoundingClientRect();
-              const at =
-                data.start + ((e.clientX - rect.left) / rect.width) * (data.end - data.start);
-              seek(at);
-            }}
-            onPointerLeave={(e) => {
-              if (e.pointerType !== "touch") seek(undefined);
-            }}
-          >
-            <svg
-              viewBox="0 0 100 26"
-              preserveAspectRatio="none"
-              className="h-full w-full"
-              aria-hidden
-            >
-              <path
-                d="M0 13 H100"
-                stroke="currentColor"
-                className="text-border"
-                vectorEffect="non-scaling-stroke"
-              />
-              {charts?.map((d, i) => (
-                <path
-                  key={sensors[i]}
-                  d={d}
-                  stroke="currentColor"
-                  className={colors[i]}
-                  fill="none"
-                  strokeLinecap="round"
-                  strokeWidth="1.4"
-                  vectorEffect="non-scaling-stroke"
-                />
-              ))}
-            </svg>
-            <div
-              aria-hidden
-              className="absolute inset-y-0 w-px bg-foreground/30"
-              style={{
-                left:
-                  (100 * ((gap ? cursor : (selected[0] + selected[1]) / 2) - data.start)) /
-                    (data.end - data.start) +
-                  "%",
-              }}
-            />
+          <span
+            className="absolute inset-y-0 w-px bg-foreground/40"
+            style={{ left: percent + "%" }}
+          />
+          {!large && <span className="machine-tooltip">{text}</span>}
+        </>
+      )}
+      {large && (
+        <>
+          <span className="absolute top-full left-0 mt-2 flex w-full justify-between text-[11px] text-muted-foreground">
+            <span>{stamp(w.start, w.end - w.start >= 86400000)}</span>
+            <span>{stamp(w.end, w.end - w.start >= 86400000)}</span>
+          </span>
+          <span className="absolute bottom-full left-0 mb-2 text-xs text-foreground">{text}</span>
+          {points.length > 0 && (
             <input
               type="range"
               min={0}
               max={points.length - 1}
-              value={index}
-              aria-label="Inspect PC readings"
-              aria-valuetext={stamp(selected[0], true, true)}
-              onChange={(e) => seek(points[Number(e.target.value)][0])}
-              onBlur={() => seek(undefined)}
+              value={Math.max(0, point ? points.indexOf(point) : points.length - 1)}
+              aria-label={"Inspect " + label + " readings"}
+              aria-valuetext={text}
+              onChange={(e) => seek(points[Number(e.target.value)].time)}
               className="sr-only focus:not-sr-only focus:absolute focus:inset-x-0 focus:bottom-0 focus:w-full"
             />
-          </div>
-          <div className="flex justify-between text-[10px] text-muted-foreground">
-            <span>{stamp(data.start, long)}</span>
-            <span>{stamp(data.end, long)}</span>
-          </div>
-          <p className="text-[11px] tabular-nums text-muted-foreground">
-            {gap ? stamp(cursor, long, true) + " · No reading" : stamp(selected[0], long, true)}
-            {!gap && selected[2] > 1 && (
-              <>
-                {" "}
-                – {stamp(selected[1], false, true)} · Mean of {selected[2]} samples
-              </>
-            )}
-          </p>
+          )}
         </>
-      ) : (
-        !failed && (
-          <p className="text-muted-foreground">
-            {!data ? "Reading history…" : "No readings in this window."}
-          </p>
-        )
       )}
-    </div>
+    </span>
+  );
+}
+export function MachineCharts({
+  metrics,
+  control,
+  window,
+  failed,
+  refresh,
+  children,
+}: {
+  metrics: Metric[];
+  control: RangeControl;
+  window?: ChartWindow;
+  failed: boolean;
+  refresh?: () => void;
+  children?: ReactNode;
+}) {
+  const [selected, choose] = useState<string>();
+  const metric = metrics.find((m) => m.label === selected) ?? metrics[0];
+  return (
+    <>
+      {metrics.slice(0, 3).map((item) => (
+        <button
+          key={item.label}
+          type="button"
+          className="machine-row"
+          aria-label={item.label + " history, " + control.machine}
+          onClick={() => choose(item.label)}
+        >
+          <span>{item.label}</span>
+          {window ? (
+            <Chart key={control.range} metric={item} window={window} />
+          ) : (
+            <span className="h-px bg-border" />
+          )}
+          <span>{item.value}</span>
+          <span>{item.detail}</span>
+        </button>
+      ))}
+      {failed && (
+        <button className="text-xs text-muted-foreground" onClick={refresh}>
+          {window ? "History delayed" : "History unavailable"} · Retry
+        </button>
+      )}
+      <Dialog
+        open={selected !== undefined}
+        onOpenChange={(open) => {
+          if (!open) choose(undefined);
+        }}
+      >
+        <DialogContent className="max-w-xl p-5">
+          <DialogTitle>{control.machine} · History</DialogTitle>
+          <div className="my-4 flex flex-wrap items-center gap-2">
+            <RangePicker control={control} />
+            {refresh && (
+              <button aria-label="Refresh history" onClick={refresh}>
+                <RefreshCw className="size-3.5" />
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {metrics.map((m) => (
+              <button
+                type="button"
+                key={m.label}
+                className="rounded-md px-2 py-1 text-xs text-muted-foreground aria-pressed:bg-accent aria-pressed:text-primary"
+                aria-pressed={m === metric}
+                onClick={() => choose(m.label)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+          {window ? (
+            <Chart key={control.range + metric.label} metric={metric} window={window} large />
+          ) : (
+            <p className="my-6 text-xs">{failed ? "History unavailable" : "Reading history…"}</p>
+          )}
+          {failed && window && (
+            <p className="text-xs text-muted-foreground">History delayed · Last known readings</p>
+          )}
+          <div className="flex flex-wrap gap-x-4 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
+            {children}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

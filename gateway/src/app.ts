@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import { streamSSE } from "hono/streaming";
-import type { ResourceWindow } from "../../shared/homelab/contracts";
+import type { PrometheusProvider } from "./providers/prometheus";
+import type { ClusterData, ResourceWindow } from "../../shared/homelab/contracts";
 import { normalizePodLogCursor, podLogCursorFromLine } from "../../shared/homelab/log-cursor";
 import { getGatewayConfig } from "./config";
 import type { KubernetesReader, PodLogStream } from "./providers/kubernetes";
@@ -47,6 +48,7 @@ function clusterProvidersForWindow(
 }
 
 export interface GatewayDependencies {
+  machineMetrics?: Pick<PrometheusProvider, "machineHistory" | "podUsage">;
   providers?: Partial<Record<SnapshotRoute, readonly Provider<unknown>[]>>;
   kubernetesProvider?: KubernetesReader;
   applications?: readonly ApplicationCatalogEntry[];
@@ -69,21 +71,72 @@ export function createGateway(dependencies: GatewayDependencies = {}): Hono {
   const deploymentProviders = dependencies.providers?.deployments ?? [];
   const serviceProviders = dependencies.providers?.services ?? [];
 
-  app.get("/overview", async (context) =>
-    context.json(
-      await collectOverviewSnapshot(
-        {
-          cluster: clusterProviders,
-          deployments: deploymentProviders,
-          services: serviceProviders,
-        },
-        timeoutMs,
-        now,
-        certificateActivityTracker,
-        dependencies.applications,
-      ),
-    ),
-  );
+  const overview = (onCluster?: (data: ClusterData | null) => void) =>
+    collectOverviewSnapshot(
+      { cluster: clusterProviders, deployments: deploymentProviders, services: serviceProviders },
+      timeoutMs,
+      now,
+      certificateActivityTracker,
+      dependencies.applications,
+      onCluster,
+    );
+  app.get("/overview", async (context) => context.json(await overview()));
+  // Use the inventory already collected for health. Do not fetch every pod again.
+  app.get("/machines", async (context) => {
+    let pods:
+      | Pick<
+          ClusterData["pods"][number],
+          "name" | "namespace" | "status" | "phase" | "ready" | "restartCount"
+        >[]
+      | null = null;
+    const snapshot = await overview((cluster) => {
+      if (cluster?.nodes.length)
+        pods = cluster.pods.map(({ name, namespace, status, phase, ready, restartCount }) => ({
+          name,
+          namespace,
+          status,
+          phase,
+          ready,
+          restartCount,
+        }));
+    });
+    const data = snapshot.data;
+    return context.json({
+      ...snapshot,
+      data: data
+        ? {
+            cluster: data.cluster,
+            workloads: data.workloads,
+            activeIssues: data.activeIssues,
+            current: data.resources.current,
+            pods,
+          }
+        : null,
+    });
+  });
+  app.get("/machine-history", async (context) => {
+    const window = context.req.query("window");
+    if (window !== "5m" && window !== "1h" && window !== "24h" && window !== "7d")
+      return context.json({ error: "Invalid history window" }, 400);
+    try {
+      if (dependencies.machineMetrics)
+        return context.json(
+          await dependencies.machineMetrics.machineHistory(window, context.req.raw.signal),
+        );
+    } catch {
+      /* never forward provider errors */
+    }
+    return context.json({ error: "History unavailable" }, 503);
+  });
+  app.get("/pod-usage", async (context) => {
+    try {
+      if (dependencies.machineMetrics)
+        return context.json(await dependencies.machineMetrics.podUsage(context.req.raw.signal));
+    } catch {
+      /* the inventory still works without usage metrics */
+    }
+    return context.json({ error: "Metrics unavailable" }, 503);
+  });
   app.get("/cluster", async (context) => {
     const requestedWindow = context.req.query("window");
     if (requestedWindow !== undefined && !isResourceWindow(requestedWindow)) {

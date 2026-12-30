@@ -27,6 +27,8 @@ const { getCalendarEventsMock, getHomelabOverviewMock, getJobsMock, getTodosMock
 
 vi.mock("#/homelab/homelab.functions", () => ({
   getHomelabOverview: getHomelabOverviewMock,
+  getMachineOverview: getHomelabOverviewMock,
+  getMachineHistory: vi.fn(() => new Promise(() => {})),
 }));
 
 vi.mock("#/routes/todos/todos.functions", () => ({
@@ -205,7 +207,7 @@ describe("main dashboard composition", () => {
       screen.getByRole("region", { name: "lumilumi" }),
     );
     await waitFor(() => expect(spendingCard.textContent).toContain("$12.75"));
-    expect(cameraCard.parentElement).toBe(homelabCard.parentElement);
+    expect(homelabCard.closest("section")).toBe(screen.getByRole("region", { name: "lumilumi" }));
     expect(moniesCard.parentElement?.previousElementSibling).toBe(todoCard);
     expect(moniesCard.parentElement?.nextElementSibling).toBe(jobsCard);
     expect(

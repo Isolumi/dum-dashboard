@@ -12,7 +12,7 @@ export function mergeReadings(previous: Snapshot["samples"], incoming: Snapshot[
 }
 
 export type Point = { time: number; value: number | null; end?: number; partial?: boolean };
-export function graph(points: Point[], start: number, end: number) {
+export function graph(points: Point[], start: number, end: number, maxGap = gapMs) {
   const lines: string[] = [];
   const fills: string[] = [];
   let from = "",
@@ -28,7 +28,7 @@ export function graph(points: Point[], start: number, end: number) {
     const prev = points[i - 1];
     if (
       !prev ||
-      p.time - (prev.end ?? prev.time) > gapMs ||
+      p.time - (prev.end ?? prev.time) > maxGap ||
       p.value === null ||
       prev.partial ||
       p.partial
