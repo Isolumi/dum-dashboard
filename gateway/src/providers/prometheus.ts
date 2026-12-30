@@ -307,32 +307,60 @@ export class PrometheusProvider implements WindowedProvider<ResourceMetrics> {
     };
   }
 
-  async podUsage(signal: AbortSignal) {
-    // Two fixed, namespace-qualified queries while the inventory is open.
+  async podUsage(signal: AbortSignal, history = false) {
+    // One query per metric for the whole cluster, independent of pod count.
+    const end = Math.floor(this.now() / 60000) * 60;
+    const read = async (query: string): Promise<MetricSeries[]> => {
+      if (history) {
+        try {
+          return await this.queryRange(query, end - 3600, end, 60, signal);
+        } catch (error) {
+          if (signal.aborted) throw error;
+          // A range timeout should not prevent inspection of current values.
+        }
+      }
+      return (await this.queryInstantWithSignal(query, signal)).map(
+        ({ metric, timestamp, value }) => ({ metric, points: [{ timestamp, value }] }),
+      );
+    };
     const [cpu, memory] = await Promise.all([
-      this.queryInstantWithSignal(
+      read(
         'sum by(namespace,pod)(rate(container_cpu_usage_seconds_total{pod!="",container!="",container!="POD"}[5m])) * 1000',
-        signal,
       ),
-      this.queryInstantWithSignal(
+      read(
         'sum by(namespace,pod)(container_memory_working_set_bytes{pod!="",container!="",container!="POD"}) / 1048576',
-        signal,
       ),
     ]);
-    const rows = new Map<
-      string,
-      { namespace: string; name: string; cpu: number | null; memory: number | null }
-    >();
-    for (const [field, samples] of [
+    type Sample = [number, number];
+    type Usage = {
+      namespace: string;
+      name: string;
+      cpu: number | null;
+      memory: number | null;
+      cpuHistory?: Sample[];
+      memoryHistory?: Sample[];
+      end?: number;
+    };
+    const rows = new Map<string, Usage>();
+    for (const [field, results] of [
       ["cpu", cpu],
       ["memory", memory],
     ] as const) {
-      for (const { metric, value } of samples) {
+      for (const { metric, points } of results) {
         const { namespace, pod: name } = metric;
         if (!namespace || !name) continue;
         const key = namespace + "/" + name;
-        const row = rows.get(key) ?? { namespace, name, cpu: null, memory: null };
-        row[field] = value;
+        const row: Usage = rows.get(key) ?? { namespace, name, cpu: null, memory: null };
+        const last = points.at(-1);
+        row[field] =
+          last && (!history || Date.parse(last.timestamp) >= end * 1000) ? last.value : null;
+        if (history) {
+          row.end = end * 1000;
+          row[field === "cpu" ? "cpuHistory" : "memoryHistory"] = points.map((p) => [
+            Date.parse(p.timestamp),
+            Math.round(p.value * 1000) / 1000,
+          ]);
+        }
         rows.set(key, row);
       }
     }

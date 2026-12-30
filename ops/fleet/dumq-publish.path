@@ -1,0 +1,5 @@
+[Path]
+PathChanged=/var/log/qemu-ga/dumq
+
+[Install]
+WantedBy=multi-user.target

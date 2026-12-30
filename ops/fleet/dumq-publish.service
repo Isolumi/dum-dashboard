@@ -1,0 +1,15 @@
+[Unit]
+Description=Publish latest dumlab sample to the dashboard
+[Service]
+Type=oneshot
+User=dumq-pc
+Group=1000
+SupplementaryGroups=dumq-pc
+WorkingDirectory=/var/lib/dumq-pc/shared
+ExecStart=/usr/bin/install -m640 /var/log/qemu-ga/dumq/latest.json .fleet.partial
+ExecStart=/usr/bin/mv -fT .fleet.partial fleet.json
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/dumq-pc/shared
+PrivateTmp=true
+ProtectHome=true
