@@ -3,6 +3,7 @@ import json
 import os
 import unittest
 import tempfile
+import threading
 from pathlib import Path
 from unittest.mock import patch
 
@@ -169,6 +170,24 @@ class NvidiaTests(unittest.TestCase):
     def test_missing_library(self):
         sample.ct.CDLL.side_effect = OSError()
         self.assertEqual(self.gpu.read(), {})
+
+    def test_stalled_preflight_keeps_permission_but_never_claims_idle(self):
+        release = threading.Event()
+        self.addCleanup(release.set)
+        self.lib.nvmlInit_v2.side_effect = lambda: int(release.wait(5))
+        with patch.object(sample, "cpu", return_value=(200, 10)), \
+                patch.object(sample, "temperature", return_value=47), \
+                patch.object(sample.Path, "read_text", return_value="MemTotal: 2048 kB\nMemAvailable: 1024 kB"):
+            worker = sample.GpuWorker(once=True)
+            try:
+                row, _ = sample.collect((100, 5), True, worker)
+                self.assertFalse(worker.done.is_set())
+                self.assertIs(row["allowed"], True)
+                self.assertIsNone(row["busy"])
+                self.assertIsNone(row["gpu"])
+            finally:
+                release.set()
+                self.assertTrue(worker.done.wait(2))
 
     def test_timeout_does_not_reuse_data_or_start_more_threads(self):
         with patch.object(sample.threading, "Thread") as thread:

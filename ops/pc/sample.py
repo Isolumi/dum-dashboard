@@ -160,7 +160,8 @@ class Nvidia:
 
 class GpuWorker:
     """A stalled driver must not stop CPU samples or return a previous busy flag."""
-    def __init__(self):
+    def __init__(self, *, once=False):
+        self.once = once
         self.request = threading.Event()
         self.done = threading.Event()
         self.done.set()
@@ -172,6 +173,10 @@ class GpuWorker:
             self.request.wait()
             self.request.clear()
             self.result = gpu.read()
+            if self.once:
+                gpu.close()
+                self.done.set()
+                return
             self.done.set()
 
     def read(self):
@@ -252,8 +257,5 @@ if __name__ == "__main__":
     else:
         start = cpu()
         time.sleep(.2)
-        gpu = Nvidia()
-        try:
-            print(json.dumps(collect(start, allowed(), gpu)[0]))
-        finally:
-            gpu.close()
+        # This check has its own timeout, well inside the bridge's SSH deadline.
+        print(json.dumps(collect(start, allowed(), GpuWorker(once=True))[0]))
