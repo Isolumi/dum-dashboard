@@ -3,11 +3,13 @@ import json
 import os
 import unittest
 import tempfile
+import threading
 from pathlib import Path
 from unittest.mock import patch
 
 with patch.dict(os.environ, PC="fixture", PI="relay"):
     import bridge
+    import sample
 
 
 class PowerTests(unittest.TestCase):
@@ -104,6 +106,97 @@ class PowerTests(unittest.TestCase):
         self.pc.return_value = '{"busy":false,"allowed":false}'
         self.assertEqual(self.controller.handle({"action":"shutdown","ticket":ticket})["result"],"denied")
         self.pc.assert_called_once_with("python3 -", bridge.SAMPLE)
+
+
+
+class NvidiaTests(unittest.TestCase):
+    def setUp(self):
+        self.lib = self.enterContext(patch.object(sample.ct, "CDLL")).return_value
+        self.lib.nvmlInit_v2.return_value = 0
+        self.lib.nvmlDeviceGetHandleByIndex_v2.return_value = 0
+        self.gpu = sample.Nvidia()
+        self.addCleanup(self.gpu.close)
+
+        def write(**values):
+            def query(_handle, *args):
+                for field, value in values.items():
+                    setattr(args[-1]._obj, field, value)
+                return 0
+            return query
+
+        self.lib.nvmlDeviceGetUtilizationRates.side_effect = write(gpu=12)
+        self.lib.nvmlDeviceGetMemoryInfo_v2.side_effect = write(total=32 << 30, used=9 << 30)
+        self.lib.nvmlDeviceGetPowerUsage.side_effect = write(value=81324)
+        self.lib.nvmlDeviceGetFieldValues.side_effect = write(result=0, kind=0, value=47.25)
+        self.lib.nvmlDeviceGetComputeRunningProcesses_v3.return_value = 0
+
+    def test_units_and_reuse(self):
+        with patch.object(sample.subprocess, "check_output") as cli:
+            for _ in range(3):
+                self.assertEqual(self.gpu.read(), dict(gpu=12, busy=False, watts=81,
+                                                       capacity=32, vram=9, gpuTemp=47.25))
+            self.lib.nvmlInit_v2.assert_called_once()
+            self.lib.nvmlDeviceGetHandleByIndex_v2.assert_called_once()
+            cli.assert_not_called()
+
+    def test_active_compute_job_at_low_utilization(self):
+        def count(_device, size, buffer):
+            self.assertIsNone(buffer)
+            size._obj.value = 1
+            return 7
+        self.lib.nvmlDeviceGetComputeRunningProcesses_v3.side_effect = count
+        self.assertIs(self.gpu.read()["busy"], True)
+        self.assertIs(sample.gpu_busy(50, 0), True)
+        self.assertIs(sample.gpu_busy(49, 0), False)
+
+    def test_partial_failure_never_reports_idle(self):
+        self.lib.nvmlDeviceGetComputeRunningProcesses_v3.return_value = 4
+        self.lib.nvmlDeviceGetFieldValues.side_effect = None
+        self.lib.nvmlDeviceGetFieldValues.return_value = 3
+        self.lib.nvmlDeviceGetTemperature.return_value = 3
+        data = self.gpu.read()
+        self.assertIsNone(data["busy"])
+        self.assertNotIn("gpuTemp", data)
+        self.assertEqual(data["gpu"], 12)
+        self.assertIsNone(sample.gpu_busy(None, 0))
+
+    def test_driver_loss_reconnect_and_no_stale_sample(self):
+        self.lib.nvmlDeviceGetUtilizationRates.side_effect = [15, 3]
+        self.assertEqual(self.gpu.read(), {})
+        self.lib.nvmlShutdown.assert_called_once()
+        self.assertIsNone(self.gpu.read()["busy"])
+        self.assertEqual(self.lib.nvmlInit_v2.call_count, 2)
+
+    def test_missing_library(self):
+        sample.ct.CDLL.side_effect = OSError()
+        self.assertEqual(self.gpu.read(), {})
+
+    def test_stalled_preflight_keeps_permission_but_never_claims_idle(self):
+        release = threading.Event()
+        self.addCleanup(release.set)
+        self.lib.nvmlInit_v2.side_effect = lambda: int(release.wait(5))
+        with patch.object(sample, "cpu", return_value=(200, 10)), \
+                patch.object(sample, "temperature", return_value=47), \
+                patch.object(sample.Path, "read_text", return_value="MemTotal: 2048 kB\nMemAvailable: 1024 kB"):
+            worker = sample.GpuWorker(once=True)
+            try:
+                row, _ = sample.collect((100, 5), True, worker)
+                self.assertFalse(worker.done.is_set())
+                self.assertIs(row["allowed"], True)
+                self.assertIsNone(row["busy"])
+                self.assertIsNone(row["gpu"])
+            finally:
+                release.set()
+                self.assertTrue(worker.done.wait(2))
+
+    def test_timeout_does_not_reuse_data_or_start_more_threads(self):
+        with patch.object(sample.threading, "Thread") as thread:
+            worker = sample.GpuWorker()
+            worker.result = {"busy": False}
+            with patch.object(worker.done, "wait", return_value=False):
+                self.assertEqual(worker.read(), {})
+                self.assertEqual(worker.read(), {})
+            thread.assert_called_once()
 
 
 if __name__ == "__main__":
