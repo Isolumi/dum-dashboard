@@ -40,7 +40,7 @@ Recheck the interface name if the host network changes. The unit owns only the
 
 ```sh
 sudo nft --check --file ops/ingress/dumq-tailnet.nft
-sudo install -m 0600 ops/ingress/dumq-tailnet.nft /etc/nftables/
+sudo install -D -m 0600 ops/ingress/dumq-tailnet.nft /etc/nftables/dumq-tailnet.nft
 sudo install -m 0644 ops/ingress/dumq-tailnet.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now dumq-tailnet.service
