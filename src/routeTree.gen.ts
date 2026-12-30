@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LayoutRouteImport } from './routes/_layout'
 import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
+import { Route as ApiPcStreamRouteImport } from './routes/api/pc-stream'
 import { Route as ApiListChangesRouteImport } from './routes/api/list-changes'
 import { Route as LayoutDevColoursRouteImport } from './routes/_layout/dev-colours'
 import { Route as LayoutHomelabRouteRouteImport } from './routes/_layout/homelab/route'
@@ -42,6 +43,11 @@ const LayoutIndexRoute = LayoutIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => LayoutRoute,
+} as any)
+const ApiPcStreamRoute = ApiPcStreamRouteImport.update({
+  id: '/api/pc-stream',
+  path: '/api/pc-stream',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiListChangesRoute = ApiListChangesRouteImport.update({
   id: '/api/list-changes',
@@ -161,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/homelab': typeof LayoutHomelabRouteRouteWithChildren
   '/dev-colours': typeof LayoutDevColoursRoute
   '/api/list-changes': typeof ApiListChangesRoute
+  '/api/pc-stream': typeof ApiPcStreamRoute
   '/homelab/cluster': typeof LayoutHomelabClusterRoute
   '/homelab/deployments': typeof LayoutHomelabDeploymentsRoute
   '/homelab/services': typeof LayoutHomelabServicesRoute
@@ -184,6 +191,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/dev-colours': typeof LayoutDevColoursRoute
   '/api/list-changes': typeof ApiListChangesRoute
+  '/api/pc-stream': typeof ApiPcStreamRoute
   '/': typeof LayoutIndexRoute
   '/homelab/cluster': typeof LayoutHomelabClusterRoute
   '/homelab/deployments': typeof LayoutHomelabDeploymentsRoute
@@ -211,6 +219,7 @@ export interface FileRoutesById {
   '/_layout/homelab': typeof LayoutHomelabRouteRouteWithChildren
   '/_layout/dev-colours': typeof LayoutDevColoursRoute
   '/api/list-changes': typeof ApiListChangesRoute
+  '/api/pc-stream': typeof ApiPcStreamRoute
   '/_layout/': typeof LayoutIndexRoute
   '/_layout/homelab/cluster': typeof LayoutHomelabClusterRoute
   '/_layout/homelab/deployments': typeof LayoutHomelabDeploymentsRoute
@@ -239,6 +248,7 @@ export interface FileRouteTypes {
     | '/homelab'
     | '/dev-colours'
     | '/api/list-changes'
+    | '/api/pc-stream'
     | '/homelab/cluster'
     | '/homelab/deployments'
     | '/homelab/services'
@@ -262,6 +272,7 @@ export interface FileRouteTypes {
   to:
     | '/dev-colours'
     | '/api/list-changes'
+    | '/api/pc-stream'
     | '/'
     | '/homelab/cluster'
     | '/homelab/deployments'
@@ -288,6 +299,7 @@ export interface FileRouteTypes {
     | '/_layout/homelab'
     | '/_layout/dev-colours'
     | '/api/list-changes'
+    | '/api/pc-stream'
     | '/_layout/'
     | '/_layout/homelab/cluster'
     | '/_layout/homelab/deployments'
@@ -313,6 +325,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   LayoutRoute: typeof LayoutRouteWithChildren
   ApiListChangesRoute: typeof ApiListChangesRoute
+  ApiPcStreamRoute: typeof ApiPcStreamRoute
   ApiHomelabCodexRoute: typeof ApiHomelabCodexRoute
   ApiToolsAgentRoute: typeof ApiToolsAgentRoute
   ApiToolsJobsRoute: typeof ApiToolsJobsRoute
@@ -336,6 +349,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof LayoutIndexRouteImport
       parentRoute: typeof LayoutRoute
+    }
+    '/api/pc-stream': {
+      id: '/api/pc-stream'
+      path: '/api/pc-stream'
+      fullPath: '/api/pc-stream'
+      preLoaderRoute: typeof ApiPcStreamRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/list-changes': {
       id: '/api/list-changes'
@@ -567,6 +587,7 @@ const ApiToolsTodosRouteWithChildren = ApiToolsTodosRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   LayoutRoute: LayoutRouteWithChildren,
   ApiListChangesRoute: ApiListChangesRoute,
+  ApiPcStreamRoute: ApiPcStreamRoute,
   ApiHomelabCodexRoute: ApiHomelabCodexRoute,
   ApiToolsAgentRoute: ApiToolsAgentRoute,
   ApiToolsJobsRoute: ApiToolsJobsRoute,

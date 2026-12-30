@@ -56,3 +56,60 @@ it("drops power access immediately on disconnect and ignores in-flight readings 
   await waitFor(() => expect(power.disabled).toBe(false));
   expect(controlPc).not.toHaveBeenCalled();
 });
+
+it("streams incremental updates, de-duplicates replays and falls back safely", async () => {
+  class Stream {
+    static current: Stream;
+    close = vi.fn();
+    onmessage?: (event: { data: string }) => void;
+    onerror?: () => void;
+    constructor() {
+      Stream.current = this;
+    }
+  }
+  vi.stubGlobal("EventSource", Stream);
+  const frame = (time: number, cpu: number) => ({
+    state: "online" as const,
+    ticket: "k".repeat(32),
+    samples: [
+      {
+        time,
+        busy: false,
+        cpu,
+        temp: 51,
+        gpu: 21,
+        gpuTemp: 45,
+        ram: 8,
+        total: 60,
+        vram: 3,
+        watts: 70,
+        capacity: 32,
+      },
+    ],
+  });
+  try {
+    const now = Date.now();
+    render(<PcCard />);
+    const stream = Stream.current;
+    function emit(time: number, cpu: number) {
+      act(() => stream.onmessage?.({ data: JSON.stringify(frame(time, cpu)) }));
+    }
+    emit(now - 2000, 22);
+    emit(now, 31);
+    emit(now, 31);
+    expect(screen.getByText("31%")).toBeTruthy();
+    expect(getPc).not.toHaveBeenCalled();
+    const cached = JSON.parse(sessionStorage.getItem("dumq:v1:pc")!);
+    expect(cached.value.samples).toHaveLength(2);
+    expect(cached.value.ticket).toBeUndefined();
+    vi.mocked(getPc).mockResolvedValue(frame(now + 2000, 45));
+    await act(async () => stream.onerror?.());
+    expect(stream.close).toHaveBeenCalled();
+    expect(getPc).toHaveBeenCalledOnce();
+    emit(now + 4000, 90);
+    expect(screen.getByText("45%")).toBeTruthy();
+    expect(controlPc).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

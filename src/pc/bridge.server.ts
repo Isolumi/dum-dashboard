@@ -2,7 +2,9 @@ import { createConnection } from "node:net";
 import type { z } from "zod";
 import type { command } from "./contract";
 
-export function bridge(data: { action: "status" } | z.infer<typeof command>): Promise<unknown> {
+export function bridge(
+  data: { action: "status" } | { action: "history"; minutes: number } | z.infer<typeof command>,
+): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const socket = createConnection("/run/dumq-pc/bridge.sock");
     socket.setTimeout(12500, () => socket.destroy(new Error("PC timeout")));
@@ -12,7 +14,8 @@ export function bridge(data: { action: "status" } | z.infer<typeof command>): Pr
     socket.setEncoding("utf8");
     socket.on("data", (chunk) => {
       message += chunk;
-      if (message.length > 32768) socket.destroy(new Error("Invalid PC response"));
+      if (message.length > (data.action === "history" ? 65536 : 32768))
+        socket.destroy(new Error("Invalid PC response"));
     });
     socket.once("end", () => {
       try {
