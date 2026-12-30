@@ -21,6 +21,8 @@ const { getHomelabOverviewMock } = vi.hoisted(() => ({
 
 vi.mock("#/homelab/homelab.functions", () => ({
   getHomelabOverview: getHomelabOverviewMock,
+  getMachineOverview: getHomelabOverviewMock,
+  getMachineHistory: vi.fn(() => new Promise(() => {})),
 }));
 
 const NOW = "2026-08-04T12:00:12.000Z";
@@ -158,7 +160,7 @@ describe("HomelabBentoCard", () => {
     expect(screen.getByText("1 / 2")).toBeTruthy();
     expect(screen.getByText("nodes ready")).toBeTruthy();
     expect(screen.getByText("4 / 6")).toBeTruthy();
-    expect(screen.getByText("healthy workloads")).toBeTruthy();
+    expect(screen.getByText("workloads")).toBeTruthy();
     expect(screen.getByText("1")).toBeTruthy();
     expect(screen.getByText("active issue")).toBeTruthy();
     expect(screen.getByText("Updated 12s ago")).toBeTruthy();

@@ -210,6 +210,7 @@ function mapPod(pod: V1Pod): PodSummary {
     name: pod.metadata?.name ?? "unknown",
     namespace: pod.metadata?.namespace ?? "default",
     status: podStatus(pod, ready),
+    phase: pod.status?.phase ?? "Unknown",
     ready,
     restartCount: containerStatuses.reduce(
       (total, container) => total + (container.restartCount ?? 0),

@@ -495,6 +495,9 @@ function parseClusterData(
         name,
         namespace,
         status: fields.get("status") as HealthStatus,
+        ...(typeof fields.get("phase") === "string"
+          ? { phase: fields.get("phase") as string }
+          : {}),
         ready: fields.get("ready") as boolean,
         restartCount: fields.get("restartCount") as number,
         node: fields.get("node") as string | null,
@@ -1386,6 +1389,7 @@ export async function collectOverviewSnapshot(
   now: Now = () => new Date(),
   certificateActivityTracker = new CertificateActivityTracker(),
   catalogApplications: readonly ApplicationCatalogEntry[] = [],
+  onCluster?: (data: ClusterData | null) => void,
 ): Promise<OverviewSnapshot> {
   const collections = new Map<Provider<unknown>, Promise<unknown>>();
   const wrappers = new Map<Provider<unknown>, Provider<unknown>>();
@@ -1421,6 +1425,7 @@ export async function collectOverviewSnapshot(
   ]);
   const observedAt = timestamp(now);
   const clusterData = cluster.data;
+  onCluster?.(clusterData);
   const applications = deployments.data?.applications ?? [];
   const serviceData = services.data?.services ?? [];
   const hasData = Boolean(clusterData || deployments.data || services.data);

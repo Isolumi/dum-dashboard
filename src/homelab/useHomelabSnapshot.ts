@@ -11,7 +11,7 @@ const REFRESH_ERROR = "Could not refresh homelab data";
 export const HomelabCache = createContext<Map<string, Snapshot<unknown>> | null>(null);
 
 export interface HomelabSnapshotOptions {
-  view?: "overview" | "cluster" | "services" | "deployments";
+  view?: "machines" | "overview" | "cluster" | "services" | "deployments";
   refreshKey?: string;
 }
 

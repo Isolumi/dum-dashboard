@@ -732,3 +732,39 @@ describe("gateway routes", () => {
     },
   );
 });
+
+describe("compact machine inventory", () => {
+  it("includes phases for active and completed pods with one collection and no image metadata", async () => {
+    const data = validClusterSource();
+    data.nodes = [{ name: "host", ready: true, status: "healthy", conditions: [] }];
+    data.pods[0].phase = "Succeeded";
+    data.pods[0].ready = false;
+    data.pods[1].phase = "Pending";
+    const collect = vi.fn(async () => data);
+    const source = { source: "kubernetes" as const, collect };
+    const app = createGateway({
+      providers: { cluster: [source], services: [source], deployments: [source] },
+    });
+    const response = await app.request("/machines");
+    expect(response.status).toBe(200);
+    const result = (await response.json()) as { data: { pods: Record<string, unknown>[] } };
+    expect(result.data.pods.map((p) => p.phase)).toEqual(["Succeeded", "Pending"]);
+    expect(result.data.pods[0]).not.toHaveProperty("containerImages");
+    expect(result.data.pods[0]).not.toHaveProperty("node");
+    expect(collect).toHaveBeenCalledOnce();
+  });
+  it("only accepts fixed time ranges and does not require usage metrics for inventory", async () => {
+    const machineHistory = vi.fn().mockRejectedValue(new Error("private error"));
+    const podUsage = vi.fn().mockRejectedValue(new Error("private error"));
+    const app = createGateway({ machineMetrics: { machineHistory, podUsage } });
+    expect((await app.request("/machine-history?window=6h")).status).toBe(400);
+    expect(machineHistory).not.toHaveBeenCalled();
+    for (const range of ["5m", "1h", "24h", "7d"]) {
+      expect((await app.request("/machine-history?window=" + range)).status).toBe(503);
+    }
+    expect(podUsage).not.toHaveBeenCalled();
+    const response = await app.request("/pod-usage");
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("private");
+  });
+});

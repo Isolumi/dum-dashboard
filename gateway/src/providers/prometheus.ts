@@ -273,6 +273,72 @@ export class PrometheusProvider implements WindowedProvider<ResourceMetrics> {
     return this.queryRangeWithSignal(query, start, end, step, signal);
   }
 
+  async machineHistory(window: "5m" | "1h" | "24h" | "7d", signal: AbortSignal) {
+    const step = { "5m": 15, "1h": 60, "24h": 300, "7d": 1800 }[window];
+    const end = Math.floor(this.now() / 10000) * 10;
+    const start = end - (window === "5m" ? 300 : WINDOWS[window].durationMs / 1000);
+    const history = async (query: string) =>
+      (await this.queryRange(query, start, end, step, signal))[0]?.points ?? [];
+    const capacity = async (query: string) => {
+      try {
+        return (await this.queryRange(query, end, end, step, signal))[0]?.points[0]?.value ?? null;
+      } catch {
+        return null;
+      }
+    };
+    const [cpu, memory, disk, cores, ramGiB, diskGiB] = await Promise.all([
+      history(CPU_QUERY),
+      history(MEMORY_QUERY),
+      history(DISK_QUERY),
+      capacity('count(node_cpu_seconds_total{mode="idle"})'),
+      capacity("node_memory_MemTotal_bytes / 1073741824"),
+      capacity('node_filesystem_size_bytes{mountpoint="/",fstype!="tmpfs"} / 1073741824'),
+    ]);
+    return {
+      start: start * 1000,
+      end: end * 1000,
+      step: step * 1000,
+      cpu,
+      memory,
+      disk,
+      cores,
+      ramGiB,
+      diskGiB,
+    };
+  }
+
+  async podUsage(signal: AbortSignal) {
+    // Two fixed, namespace-qualified queries while the inventory is open.
+    const [cpu, memory] = await Promise.all([
+      this.queryInstantWithSignal(
+        'sum by(namespace,pod)(rate(container_cpu_usage_seconds_total{pod!="",container!="",container!="POD"}[5m])) * 1000',
+        signal,
+      ),
+      this.queryInstantWithSignal(
+        'sum by(namespace,pod)(container_memory_working_set_bytes{pod!="",container!="",container!="POD"}) / 1048576',
+        signal,
+      ),
+    ]);
+    const rows = new Map<
+      string,
+      { namespace: string; name: string; cpu: number | null; memory: number | null }
+    >();
+    for (const [field, samples] of [
+      ["cpu", cpu],
+      ["memory", memory],
+    ] as const) {
+      for (const { metric, value } of samples) {
+        const { namespace, pod: name } = metric;
+        if (!namespace || !name) continue;
+        const key = namespace + "/" + name;
+        const row = rows.get(key) ?? { namespace, name, cpu: null, memory: null };
+        row[field] = value;
+        rows.set(key, row);
+      }
+    }
+    return [...rows.values()];
+  }
+
   private async resourceHistory(
     window: ResourceWindow,
     signal?: AbortSignal,

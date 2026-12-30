@@ -177,6 +177,7 @@ const OverviewDataSchema = z
 
 const PodSummarySchema = z
   .object({
+    phase: z.string().optional(),
     name: KubernetesSubdomainSchema,
     namespace: KubernetesLabelSchema,
     status: HealthStatusSchema,
@@ -434,3 +435,62 @@ export const getServiceSnapshot = createServerFn({ method: "GET" }).handler(
 export const getPodDetail = createServerFn({ method: "GET" })
   .inputValidator(zodValidator(PodDetailInputSchema))
   .handler(async ({ data }): Promise<PodDetail> => loadPodDetail(data));
+
+const machinePod = PodSummarySchema.pick({
+  namespace: true,
+  name: true,
+  phase: true,
+  ready: true,
+  status: true,
+  restartCount: true,
+});
+const machines = snapshotSchema(
+  OverviewDataSchema.pick({ cluster: true, workloads: true, activeIssues: true }).extend({
+    pods: z.array(machinePod).max(1024).nullable(),
+    current: z.array(CurrentResourceMetricSchema),
+  }),
+);
+export type MachineSnapshot = z.infer<typeof machines>;
+export type MachinePod = z.infer<typeof machinePod>;
+export const getMachineOverview = createServerFn({ method: "GET" }).handler(async () =>
+  requestSnapshot("machines", machines),
+);
+const nullableValue = z.number().finite().nonnegative().nullable();
+const series = z.array(MetricPointSchema).max(361);
+const machineSeries = z
+  .object({
+    start: z.number(),
+    end: z.number(),
+    step: z.number().positive(),
+    cpu: series,
+    memory: series,
+    disk: series,
+    cores: nullableValue,
+    ramGiB: nullableValue,
+    diskGiB: nullableValue,
+  })
+  .strict();
+export type MachineSeries = z.infer<typeof machineSeries>;
+export const getMachineHistory = createServerFn({ method: "GET" })
+  .inputValidator(zodValidator(z.enum(["5m", "1h", "24h", "7d"])))
+  .handler(async ({ data }) => {
+    const url = gatewayEndpointUrl("machine-history");
+    url.searchParams.set("window", data);
+    return requestGateway(url, machineSeries);
+  });
+const podUsage = z
+  .array(
+    z
+      .object({
+        namespace: KubernetesLabelSchema,
+        name: KubernetesSubdomainSchema,
+        cpu: nullableValue,
+        memory: nullableValue,
+      })
+      .strict(),
+  )
+  .max(2048);
+export type PodUsage = z.infer<typeof podUsage>;
+export const getPodUsage = createServerFn({ method: "GET" }).handler(async () =>
+  requestSnapshot("pod-usage", podUsage),
+);
