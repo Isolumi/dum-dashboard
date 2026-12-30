@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { History, Monitor, Power, ChevronRight } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "#/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "#/components/ui/dialog";
-import { useLastGood } from "#/hooks/useLastGood";
-import { usePollingRefresh } from "#/hooks/usePollingRefresh";
+import { usePcFeed } from "./usePcFeed";
+import { graph, windowMs } from "./timeline";
+import { HistoryChart } from "./HistoryChart";
 import { getClusterSnapshot } from "#/homelab/homelab.functions";
 import { useHomelabSnapshot } from "#/homelab/useHomelabSnapshot";
-import { getPc, controlPc } from "./pc.functions";
-import { pcSnapshot, type Snapshot } from "./contract";
+import { controlPc } from "./pc.functions";
+import type { Snapshot } from "./contract";
 
 const labels = {
   online: "Online",
@@ -27,25 +28,23 @@ const failures = {
 
 function Metric({
   label,
+  samples,
   values,
   value,
   detail,
 }: {
   label: string;
+  samples: Snapshot["samples"];
   values: (number | null)[];
   value: string;
   detail: string;
 }) {
-  const points = values
-    .map((v, i) =>
-      v === null
-        ? ""
-        : (i === 0 || values[i - 1] === null ? "M" : "L") +
-          (i * 100) / Math.max(1, values.length - 1) +
-          "," +
-          (24 - Math.max(0, Math.min(100, v)) * 0.22),
-    )
-    .join(" ");
+  const end = samples.at(-1)?.time ?? 0;
+  const { line, area } = graph(
+    samples.map((s, i) => ({ time: s.time, value: values[i] })),
+    end - windowMs,
+    end,
+  );
   return (
     <div className="grid grid-cols-[2rem_minmax(0,1fr)_4.5rem_3rem] items-center gap-2 text-[13px] tabular-nums">
       <span>{label}</span>
@@ -55,7 +54,7 @@ function Metric({
         preserveAspectRatio="none"
         className="h-7 w-full text-primary"
       >
-        {values.length > 1 && !values.includes(null) && (
+        {area && (
           <>
             <defs>
               <linearGradient
@@ -70,12 +69,13 @@ function Metric({
                 <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
               </linearGradient>
             </defs>
-            <path d={points + " L100,26 L0,26 Z"} fill={`url(#pc-${label})`} />
+            <path d={area} fill={`url(#pc-${label})`} />
           </>
         )}
-        {values.length > 1 && (
+        {line && (
           <path
-            d={points}
+            d={line}
+            strokeLinecap="round"
             fill="none"
             stroke="currentColor"
             strokeWidth="1.25"
@@ -115,63 +115,16 @@ function unit(n: number | null | undefined, suffix: string) {
 }
 
 export function PcCard() {
-  const [pc, setPc] = useState<Snapshot>();
-  const [live, setLive] = useState<boolean>();
-  const [ticket, setTicket] = useState<string | null>(null);
   const [details, setDetails] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [ack, setAck] = useState(false);
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState("");
-  const seq = useRef(0);
-  const cache = useLastGood("lumilumi", "pc", pcSnapshot, setPc);
-  const disconnect = useCallback(() => {
-    // Invalidate in-flight reads as well as the currently displayed power action.
-    seq.current++;
-    setTicket(null);
-    setLive(false);
+  const resetPower = useCallback(() => {
     setConfirm(false);
     setAck(false);
   }, []);
-  const load = useCallback(async () => {
-    if (!navigator.onLine) return disconnect();
-    const id = ++seq.current;
-    try {
-      const { ticket, ...next } = await getPc();
-      if (id !== seq.current) return;
-      if (!navigator.onLine) return disconnect();
-      if (next.state !== "online") setConfirm(false);
-      setTicket(ticket);
-      setLive(true);
-      if (next.samples.length || next.state === "online") {
-        setPc(next);
-        cache.save(next);
-      } else {
-        setPc((previous) => ({ ...next, samples: previous?.samples ?? [] }));
-      }
-    } catch {
-      if (id !== seq.current) return;
-      disconnect();
-      cache.fail();
-    }
-  }, [cache, disconnect]);
-  useEffect(() => {
-    window.addEventListener("offline", disconnect);
-    void load();
-    return () => {
-      seq.current++;
-      window.removeEventListener("offline", disconnect);
-    };
-  }, [load, disconnect]);
-  useEffect(() => {
-    if (!ticket) return;
-    // Retire stale actions before the host ticket expires after a sleeping tab or stalled request.
-    const timer = setTimeout(disconnect, 40000);
-    return () => clearTimeout(timer);
-  }, [ticket, disconnect]);
-  usePollingRefresh(() => (sending ? undefined : load()), pc?.state === "offline" ? 25000 : 10000, {
-    skipWhilePending: true,
-  });
+  const { pc, setPc, live, ticket } = usePcFeed(sending, resetPower);
   const state = live && pc ? pc.state : "unknown";
   const samples = pc?.samples ?? [];
   const last = samples.at(-1);
@@ -185,11 +138,9 @@ export function PcCard() {
       (action === "shutdown" && (!confirm || state !== "online" || (warning && !ack)))
     )
       return;
-    seq.current++;
     setSending(true);
     setConfirm(false);
     setMessage("");
-    setTicket(null);
     try {
       const { result } = await controlPc({ data: { ticket, action, ack: warning && ack } });
       if (result === "starting" || result === "stopping") setPc({ state: result, samples });
@@ -197,7 +148,6 @@ export function PcCard() {
     } catch {
       setMessage(failures.unconfirmed);
     } finally {
-      await load();
       setSending(false);
     }
   }
@@ -242,18 +192,21 @@ export function PcCard() {
       {last ? (
         <div className="my-2 grid gap-2">
           <Metric
+            samples={samples}
             label="CPU"
             values={samples.map((s) => s.cpu)}
             value={unit(last.cpu, "%")}
             detail={unit(last.temp, "°C")}
           />
           <Metric
+            samples={samples}
             label="GPU"
             values={samples.map((s) => s.gpu)}
             value={unit(last.gpu, "%")}
             detail={unit(last.gpuTemp, "°C")}
           />
           <Metric
+            samples={samples}
             label="RAM"
             values={samples.map((s) => (s.ram / s.total) * 100)}
             value={unit(last.ram, " GiB")}
@@ -269,7 +222,7 @@ export function PcCard() {
         <span className="flex items-center gap-1 text-muted-foreground">
           <History aria-hidden className="size-3.5" />
           {last
-            ? `${state === "online" ? samples.length + " samples" : "Last reading"} · ${new Date(last.time).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`
+            ? `${state === "online" ? "5 min" : "Last reading"} · ${new Date(last.time).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" })}`
             : "Hardware"}
         </span>
         <button
@@ -295,6 +248,7 @@ export function PcCard() {
               </p>
             </div>
           )}
+          <HistoryChart samples={samples} />
           <MachineMetrics />
         </div>
       )}

@@ -46,6 +46,9 @@ jobs:
       - name: Render monitoring chart
         run: bash scripts/render-monitoring.sh
 
+      - name: Test desktop telemetry and power safeguards
+        run: python3 -B ops/pc/test_bridge.py
+
       - name: Test
         run: bun run test
 
