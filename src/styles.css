@@ -132,8 +132,7 @@
   --color-background: var(--background);
   --color-header: #0d0d0e;
   --color-jump-foreground: #bfbec8;
-  --color-jump-start: #1b1a1f;
-  --color-jump-end: #19181ef5;
+  --color-jump-surface: #19181e;
   --color-jump-border: #35343c;
   --color-jump-highlight: rgb(255 255 255 / 0.03);
   --color-jump-active-border: #756499;
@@ -324,45 +323,90 @@
 
 .dashboard-header {
   background:
-    radial-gradient(ellipse 29% 46px at 50% 100%, rgb(var(--aurora-mist) / 0.085), transparent),
+    radial-gradient(ellipse 29% 36px at center, rgb(var(--aurora-mist) / 0.085), transparent),
     var(--color-header);
   box-shadow: inset 0 -1px var(--muted);
 }
 .jump-trigger {
+  position: relative;
+  --jump-tint: var(--color-jump-surface);
+  --jump-shade: color-mix(in srgb, var(--jump-tint) 88%, transparent);
+  --jump-glass: color-mix(in srgb, var(--jump-tint) 48%, transparent);
   color: var(--color-jump-foreground);
-  background: linear-gradient(175deg, var(--color-jump-start), var(--color-jump-end));
+  background: linear-gradient(
+    to right,
+    var(--jump-glass),
+    var(--jump-shade) 1rem 8rem,
+    var(--jump-glass) 60%,
+    var(--jump-glass) 72%,
+    var(--jump-shade) calc(100% - 3rem) calc(100% - 0.75rem),
+    var(--jump-glass)
+  );
   border-color: var(--color-jump-border);
   box-shadow: inset 0 1px var(--color-jump-highlight);
 }
 .jump-trigger:hover,
 .jump-trigger:focus-visible {
+  --jump-tint: var(--color-jump-active);
   border-color: var(--color-jump-active-border);
-  background: var(--color-jump-active);
 }
 .jump-aurora {
   position: absolute;
+  inset: 0;
   z-index: -1;
   pointer-events: none;
+}
+.jump-strands {
+  position: absolute;
+  top: 50%;
   left: 50%;
-  transform: translateX(-50%);
-  top: 14px;
-  width: 144%;
-  height: 34px;
-  filter: drop-shadow(0 0 2px rgb(var(--aurora-silk)))
-    drop-shadow(0 0 6px rgb(var(--aurora-mist) / 0.92));
+  transform: translate(-50%, -50%);
+  width: min(185%, 100% + max(4rem, 65cqw - 34.5rem));
+  height: 36px;
+  filter: drop-shadow(0 0 2px rgb(var(--aurora-mist))) drop-shadow(0 0 5px rgb(var(--aurora-mist)));
+}
+/* Frost only the strands beneath the field. The dust sits above this layer. */
+.jump-aurora::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(1.5px);
+}
+.jump-dust {
+  position: absolute;
+  z-index: 1;
+  inset: 2px;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  overflow: hidden;
+  border-radius: 6px;
+  mask-image: linear-gradient(to right, transparent, black 15% 85%, transparent);
 }
 @container topbar (width < 40rem) {
-  .jump-aurora {
-    width: 125%;
-    height: 23px;
-    top: 18px;
+  .jump-trigger {
+    background: linear-gradient(to right, var(--jump-shade) 4.5rem, var(--jump-glass) 74%);
+  }
+  .jump-strands {
+    width: 100%;
+    height: 28px;
+  }
+}
+@container topbar (width < 22rem) {
+  .jump-trigger {
+    background: linear-gradient(
+      to right,
+      var(--jump-glass),
+      var(--jump-shade) 50%,
+      var(--jump-glass)
+    );
   }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .jump-aurora {
+  .jump-strands {
     transition: height 220ms ease-out;
   }
-  .jump-aurora:has(+ .jump-trigger:hover) {
+  .jump-aurora:has(+ .jump-trigger:hover) .jump-strands {
     height: 42px;
   }
 }
