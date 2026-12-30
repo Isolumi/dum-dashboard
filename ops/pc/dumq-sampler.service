@@ -1,0 +1,13 @@
+[Unit]
+Description=DumQ hardware metrics for lumilumi
+
+[Service]
+EnvironmentFile=%h/.config/dumq-sampler/settings
+ExecStart=/usr/bin/python3 -I %h/.local/share/dumq-sampler/sample.py --publish
+Restart=on-failure
+RestartSec=5
+UMask=0077
+Nice=10
+
+[Install]
+WantedBy=default.target

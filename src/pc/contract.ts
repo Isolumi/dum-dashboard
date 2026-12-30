@@ -34,3 +34,20 @@ export const outcome = z.object({
     "unconfirmed",
   ]),
 });
+
+export const windowSnapshot = pcSnapshot.extend({ samples: z.array(reading).max(180) });
+export const streamStatus = windowSnapshot.extend({ ticket: ticket.nullable() });
+export type Update = z.infer<typeof streamStatus>;
+export const historyMinutes = z.union([z.literal(60), z.literal(1440), z.literal(10080)]);
+export const pcHistory = z.object({
+  start: z.number(),
+  end: z.number(),
+  bucket: z.number().positive(),
+  // First and last actual observation, count, mean CPU, GPU and RAM percentages.
+  points: z
+    .array(
+      z.tuple([z.number(), z.number(), z.number().positive(), z.number(), optional, z.number()]),
+    )
+    .max(361),
+});
+export type PcHistory = z.infer<typeof pcHistory>;
