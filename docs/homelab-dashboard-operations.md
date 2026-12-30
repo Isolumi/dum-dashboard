@@ -17,23 +17,30 @@ hand.
 
 ## 1. Enforce the tailnet boundary
 
-Private DNS is not access control. K3s ServiceLB otherwise opens Traefik on every node interface, so
-apply the cluster bootstrap setting that limits all HTTP/HTTPS ingress to Tailscale's IPv4 range:
+K3s ServiceLB routes HTTP and HTTPS to Traefik's ClusterIP. All sites on dumachine share
+this listener. Keep the Tailscale source filter and disable automatic NodePorts, which
+would otherwise provide a second path from the LAN.
 
 ```zsh
 kubectl apply -f k8s/bootstrap/traefik-tailscale-only.yml
-kubectl -n kube-system get service traefik \
-  -o jsonpath='{.spec.loadBalancerSourceRanges}{"\n"}'
+kubectl -n kube-system get service traefik -o json | jq '.spec | {loadBalancerSourceRanges, allocateLoadBalancerNodePorts, ports}'
 ```
 
-The second command must print `["100.64.0.0/10"]`. Verify a current private site works through the
-Tailscale IP and is unreachable through dumachine's LAN IP:
+Wait for the Helm upgrade. Check that the only source range is `100.64.0.0/10` and
+`allocateLoadBalancerNodePorts` is `false`. On an existing Service, Kubernetes may
+[retain previously allocated NodePorts](https://kubernetes.io/docs/concepts/services-networking/service/#load-balancer-nodeport-allocation).
+If any remain, remove only the `nodePort` fields from the existing HTTP and HTTPS entries
+with `kubectl -n kube-system edit service traefik`. Preserve `port`, `targetPort` and the ClusterIP.
+
+From a machine on both the home LAN and the tailnet, with Bun installed and SSH access to
+dumachine, check the live Service, tailnet HTTPS, LAN ports 80 and 443, and former NodePorts
+30178 and 30636. Any HTTP response over the LAN fails the check, including a 401 or 404.
 
 ```zsh
-scripts/check-tailnet-boundary.sh
+bash scripts/check-tailnet-boundary.sh doh.lumilumi.xyz
 ```
 
-The dashboard's NetworkPolicy separately permits its pod to receive traffic only from Traefik.
+The dashboard NetworkPolicy also permits internal requests from the Uwumi DumQ MCP adapter.
 
 ## 2. Create runtime Secrets
 

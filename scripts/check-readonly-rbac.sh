@@ -758,9 +758,10 @@ bun --eval '
     traefikBoundary?.kind !== "HelmChartConfig" ||
     traefikBoundary?.metadata?.name !== "traefik" ||
     traefikBoundary?.metadata?.namespace !== "kube-system" ||
+    traefikValues?.service?.spec?.allocateLoadBalancerNodePorts !== false ||
     !same(traefikValues?.service?.spec?.loadBalancerSourceRanges ?? [], ["100.64.0.0/10"])
   ) {
-    fail("Traefik must restrict LoadBalancer sources to the Tailscale IPv4 range.");
+    fail("Traefik must disable NodePorts and restrict LoadBalancer sources to the Tailscale IPv4 range.");
   }
   for (const path of [process.env.DASHBOARD_DOCKERFILE, process.env.GATEWAY_DOCKERFILE]) {
     const fromLines = readFileSync(path, "utf8")
