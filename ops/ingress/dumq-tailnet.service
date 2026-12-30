@@ -1,0 +1,14 @@
+[Unit]
+Description=Block LAN access to dumachine web ingress before Kubernetes NAT
+After=firewalld.service
+Before=k3s.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/nftables/dumq-tailnet.nft
+ExecReload=/usr/sbin/nft -f /etc/nftables/dumq-tailnet.nft
+ExecStop=/usr/sbin/nft destroy table inet dumq_tailnet
+
+[Install]
+WantedBy=multi-user.target
