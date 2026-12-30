@@ -4,7 +4,7 @@ import { useLastGood } from "#/hooks/useLastGood";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Server } from "lucide-react";
 
-import { RangePicker, MachineCharts, unit, type Metric } from "#/pc/HistoryChart";
+import { RangeMenu, MachineCharts, unit, type Metric } from "#/pc/HistoryChart";
 import { useMachineRange, useReadings } from "#/pc/useMachineRange";
 import { usePodMap } from "#/homelab/PodMap";
 
@@ -141,7 +141,7 @@ function LiveHomelabCard({ initialSnapshot }: { initialSnapshot: MachineSnapshot
           <i className={"pod-dot " + (displayStatus === "healthy" ? "running" : displayStatus)} />
           {label}
         </span>
-        <RangePicker control={control} />
+        <RangeMenu control={control} />
         {inventory.trigger}
       </div>
       {data ? (
