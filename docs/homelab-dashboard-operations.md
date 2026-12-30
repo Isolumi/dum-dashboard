@@ -17,23 +17,49 @@ hand.
 
 ## 1. Enforce the tailnet boundary
 
-Private DNS is not access control. K3s ServiceLB otherwise opens Traefik on every node interface, so
-apply the cluster bootstrap setting that limits all HTTP/HTTPS ingress to Tailscale's IPv4 range:
+K3s ServiceLB routes HTTP and HTTPS to Traefik's ClusterIP. All sites on dumachine share
+this listener. Keep the Tailscale source filter and disable automatic NodePorts, which
+would otherwise provide a second path from the LAN.
 
 ```zsh
 kubectl apply -f k8s/bootstrap/traefik-tailscale-only.yml
-kubectl -n kube-system get service traefik \
-  -o jsonpath='{.spec.loadBalancerSourceRanges}{"\n"}'
+kubectl -n kube-system get service traefik -o json | jq '.spec | {loadBalancerSourceRanges, allocateLoadBalancerNodePorts, ports}'
 ```
 
-The second command must print `["100.64.0.0/10"]`. Verify a current private site works through the
-Tailscale IP and is unreachable through dumachine's LAN IP:
+Wait for the Helm upgrade. Check that the only source range is `100.64.0.0/10` and
+`allocateLoadBalancerNodePorts` is `false`. On an existing Service, Kubernetes may
+[retain previously allocated NodePorts](https://kubernetes.io/docs/concepts/services-networking/service/#load-balancer-nodeport-allocation).
+If any remain, remove only the `nodePort` fields from the existing HTTP and HTTPS entries
+with `kubectl -n kube-system edit service traefik`. Preserve `port`, `targetPort` and the ClusterIP.
+
+On dumachine, the physical LAN is `ens18`. Install the small host filter below to
+drop inbound HTTP and HTTPS from that interface before K3s address translation.
+It checks the receiving interface even if the source IP is in the Tailscale range.
+Recheck the interface name if the host network changes. The unit owns only the
+`inet dumq_tailnet` table. It runs once at startup and does not restart K3s.
+
+```sh
+sudo nft --check --file ops/ingress/dumq-tailnet.nft
+sudo install -D -m 0600 ops/ingress/dumq-tailnet.nft /etc/nftables/dumq-tailnet.nft
+sudo install -m 0644 ops/ingress/dumq-tailnet.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now dumq-tailnet.service
+sudo nft list table inet dumq_tailnet
+```
+
+Use `sudo systemctl reload dumq-tailnet.service` after installing a rule update.
+To roll back just this filter, use `sudo systemctl disable --now dumq-tailnet.service`.
+The Traefik restrictions remain in effect.
+
+From a machine on both the home LAN and the tailnet, with Bun installed and SSH access to
+dumachine, check the live Service, tailnet HTTPS, LAN ports 80 and 443, and former NodePorts
+30178 and 30636. Any HTTP response over the LAN fails the check, including a 401 or 404.
 
 ```zsh
-scripts/check-tailnet-boundary.sh
+bash scripts/check-tailnet-boundary.sh doh.lumilumi.xyz
 ```
 
-The dashboard's NetworkPolicy separately permits its pod to receive traffic only from Traefik.
+The dashboard NetworkPolicy also permits internal requests from the Uwumi DumQ MCP adapter.
 
 ## 2. Create runtime Secrets
 

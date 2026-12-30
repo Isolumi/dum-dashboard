@@ -1,0 +1,10 @@
+# Replace only this table, atomically. Leave firewalld, K3s and Tailscale rules alone.
+destroy table inet dumq_tailnet
+table inet dumq_tailnet {
+    chain before_service_nat {
+        type filter hook prerouting priority raw; policy accept;
+        # Block web connections to this host from the physical LAN before K3s DNAT.
+        # Tailscale packets reach this point as UDP and enter again on tailscale0.
+        iifname "ens18" tcp dport { 80, 443 } fib daddr type local counter drop
+    }
+}

@@ -7,6 +7,9 @@ spec:
   valuesContent: |-
     service:
       spec:
+        # K3s ServiceLB forwards to the ClusterIP. Extra NodePorts would
+        # expose the same routes outside the load balancer's source filter.
+        allocateLoadBalancerNodePorts: false
         # Tailnet IPv4 range. DNS-01 certificate issuance does not require
         # public HTTP/HTTPS access, so every Traefik route can stay private.
         loadBalancerSourceRanges:
