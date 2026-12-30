@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
-import { RangePicker, readingAt } from "./HistoryChart";
+import { RangeMenu, RangePicker, readingAt } from "./HistoryChart";
 import { useMachineRange } from "./useMachineRange";
 function Controls() {
   return (
@@ -39,4 +39,19 @@ it("uses actual sample intervals, including gaps and bucket spans", () => {
   expect(readingAt(points, 7000, 2000)?.value).toBe(20);
   expect(readingAt(points, 18000, 2000)).toBeUndefined();
   expect(readingAt(points, 29000, 15000)?.value).toBe(30);
+});
+
+it("keeps the header compact, highlights the current choice and closes on selection", async () => {
+  function Header() {
+    return <RangeMenu control={useMachineRange("lumilumi")} />;
+  }
+  render(<Header />);
+  const trigger = screen.getByRole("button", { name: "lumilumi time range, 5m" });
+  expect(screen.queryByText("24h")).toBeNull();
+  fireEvent.click(trigger);
+  const menu = within(await screen.findByRole("dialog"));
+  expect(menu.getByRole("button", { pressed: true }).textContent).toBe("5m");
+  fireEvent.click(menu.getByRole("button", { name: "24h" }));
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(trigger.textContent).toBe("24h");
 });

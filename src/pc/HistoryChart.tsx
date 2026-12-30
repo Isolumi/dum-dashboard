@@ -1,5 +1,6 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
-import { RefreshCw } from "lucide-react";
+import { Popover, PopoverTrigger, PopoverContent } from "#/components/ui/popover";
+import { ChevronDown, RefreshCw } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "#/components/ui/dialog";
 import { graph, gapMs, type Point } from "./timeline";
 import { ranges, type RangeControl } from "./useMachineRange";
@@ -7,7 +8,33 @@ import { ranges, type RangeControl } from "./useMachineRange";
 export function unit(n: number | null | undefined, suffix: string) {
   return n == null ? "—" : Math.round(n * 10) / 10 + suffix;
 }
-export function RangePicker({ control }: { control: RangeControl }) {
+export function RangeMenu({ control }: { control: RangeControl }) {
+  const [open, setOpen] = useState(false);
+  const label = control.machine + " time range";
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger aria-label={label + ", " + control.range} className="machine-range-trigger">
+        {control.range}
+        <ChevronDown aria-hidden className="size-3" />
+      </PopoverTrigger>
+      <PopoverContent
+        aria-label={label}
+        align="end"
+        className="w-fit p-1 motion-reduce:animate-none"
+      >
+        <RangePicker control={control} onSelect={() => setOpen(false)} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export function RangePicker({
+  control,
+  onSelect,
+}: {
+  control: RangeControl;
+  onSelect?: () => void;
+}) {
   return (
     <div role="group" aria-label={control.machine + " time range"} className="machine-range">
       {ranges.map((range) => (
@@ -15,7 +42,10 @@ export function RangePicker({ control }: { control: RangeControl }) {
           type="button"
           key={range}
           aria-pressed={control.range === range}
-          onClick={() => control.select(range)}
+          onClick={() => {
+            control.select(range);
+            onSelect?.();
+          }}
         >
           {range}
         </button>

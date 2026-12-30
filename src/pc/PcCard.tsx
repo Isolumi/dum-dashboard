@@ -4,7 +4,7 @@ import { Button } from "#/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "#/components/ui/dialog";
 import { usePcFeed } from "./usePcFeed";
 import { windowMs } from "./timeline";
-import { RangePicker, MachineCharts, unit, type Metric } from "./HistoryChart";
+import { RangeMenu, MachineCharts, unit, type Metric } from "./HistoryChart";
 import { useMachineRange, useReadings } from "./useMachineRange";
 import { controlPc, readHistory } from "./pc.functions";
 import type { Snapshot } from "./contract";
@@ -143,7 +143,7 @@ export function PcCard({ children }: { children?: ReactNode }) {
           {state === "online" && <span className="size-1.5 rounded-full bg-primary" />}
           {!live && pc ? "Last known" : live === undefined ? "" : labels[state]}
         </span>
-        <RangePicker control={control} />
+        <RangeMenu control={control} />
         <Button
           size="sm"
           variant="outline"
