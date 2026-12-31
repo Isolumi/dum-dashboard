@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Todo } from "#/lib/database.types";
-import { findTodoSection, moveTodoPreview } from "./-todoDrag";
+import { findTodoSection, createDropResolver } from "./-todoDrag";
 
 function makeTodo(id: string, priority: "high" | "low", sort_order: number): Todo {
   return {
@@ -18,64 +18,58 @@ function makeTodo(id: string, priority: "high" | "low", sort_order: number): Tod
   };
 }
 
-describe("todo drag preview", () => {
+describe("todo drop positions", () => {
   const first = makeTodo("first", "high", 0);
   const second = makeTodo("second", "high", 1);
   const low = makeTodo("low", "low", 0);
   const groups = { tomorrow: [], today: [], high: [first, second], low: [low] };
 
-  it("previews tomorrow and today without replacing priority or deadline", () => {
+  it("resolves both planning targets without mutating the source", () => {
     const row = { ...first, due_date: "2027-01-05" };
-    const tomorrow = moveTodoPreview({ ...groups, high: [row] }, row.id, "section-tomorrow", false);
-    expect(tomorrow.tomorrow).toEqual([row]);
-    expect(tomorrow.high).toEqual([]);
-    expect(findTodoSection(tomorrow, row.id)).toBe("tomorrow");
-    const today = moveTodoPreview(tomorrow, row.id, "section-today-end", false);
-    expect(today.tomorrow).toEqual([]);
-    expect(today.today).toEqual([row]);
+    const initial = { ...groups, high: [row] };
+    const drop = createDropResolver(initial, first.id);
+    expect(drop("section-tomorrow", false)).toEqual({ section: "tomorrow", index: 0 });
+    expect(drop("section-today-end", true)).toEqual({ section: "today", index: 0 });
+    expect(findTodoSection(initial, first.id)).toBe("high");
+    expect(initial.high[0]).toEqual({ ...first, due_date: "2027-01-05" });
   });
-
-  it("previews moving a todo into Today without changing its saved priority", () => {
-    const next = moveTodoPreview(groups, first.id, "section-today", false);
-
-    expect(next.high.map((todo) => todo.id)).toEqual([second.id]);
-    expect(next.today.map((todo) => todo.id)).toEqual([first.id]);
-    expect(next.today[0]?.priority).toBe("high");
+  it("uses the requested side of a row, including when crossing priorities", () => {
+    const drop = createDropResolver(groups, first.id);
+    expect(drop(low.id, false)).toEqual({ section: "low", index: 0 });
+    expect(drop(low.id, true)).toEqual({ section: "low", index: 1 });
+    expect(drop("priority-low-end", false)).toEqual({ section: "low", index: 1 });
+    expect(drop(second.id, true)).toEqual({ section: "high", index: 1 });
+    expect(drop(second.id, false)).toBeNull();
   });
-
-  it("previews moving a Today todo back to Low", () => {
-    const inToday = moveTodoPreview(groups, first.id, "section-today", false);
-    const next = moveTodoPreview(inToday, first.id, low.id, false);
-
-    expect(next.today).toEqual([]);
-    expect(next.low.map((todo) => todo.id)).toEqual([first.id, low.id]);
-    expect(next.low[0]?.priority).toBe("low");
+  it("keeps dated tasks before undated ones and in deadline order", () => {
+    const initial = {
+      ...groups,
+      high: [{ ...first, due_date: "2027-01-05" }, second],
+      low: [{ ...low, due_date: "2027-01-06" }],
+    };
+    expect(createDropResolver(initial, first.id)(second.id, true)).toBeNull();
+    expect(createDropResolver(initial, first.id)(low.id, true)).toEqual({
+      section: "low",
+      index: 0,
+    });
+    expect(createDropResolver(initial, second.id)(low.id, false)).toEqual({
+      section: "low",
+      index: 1,
+    });
   });
-
-  it("previews a cross-priority move before the server write", () => {
-    const next = moveTodoPreview(groups, first.id, low.id, false);
-
-    expect(next.high.map((todo) => todo.id)).toEqual([second.id]);
-    expect(next.low.map((todo) => todo.id)).toEqual([first.id, low.id]);
-    expect(next.low[0]?.priority).toBe("low");
+  it("supports keyboard motion in both directions", () => {
+    expect(createDropResolver(groups, first.id)(second.id, null)).toEqual({
+      section: "high",
+      index: 1,
+    });
+    expect(createDropResolver(groups, second.id)(first.id, null)).toEqual({
+      section: "high",
+      index: 0,
+    });
   });
-
-  it("previews appending to a priority through its trailing target", () => {
-    const next = moveTodoPreview(groups, first.id, "priority-low-end", false);
-
-    expect(next.low.map((todo) => todo.id)).toEqual([low.id, first.id]);
-  });
-
-  it("repositions the preview inside its current priority", () => {
-    const moved = moveTodoPreview(groups, first.id, low.id, false);
-    const reordered = moveTodoPreview(moved, first.id, low.id, true);
-
-    expect(reordered.low.map((todo) => todo.id)).toEqual([low.id, first.id]);
-  });
-
-  it("finds the preview priority after a cross-priority move", () => {
-    const next = moveTodoPreview(groups, first.id, low.id, false);
-
-    expect(findTodoSection(next, first.id)).toBe("low");
+  it("ignores the original slot and stale IDs", () => {
+    expect(createDropResolver(groups, first.id)(first.id, true)).toBeNull();
+    expect(createDropResolver(groups, first.id)("missing", true)).toBeNull();
+    expect(createDropResolver(groups, "missing")(low.id, false)).toBeNull();
   });
 });

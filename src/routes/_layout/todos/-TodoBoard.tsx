@@ -1,10 +1,10 @@
-import { useCallback, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  MeasuringStrategy,
   MouseSensor,
   TouchSensor,
   closestCenter,
@@ -19,9 +19,8 @@ import type {
   DragEndEvent,
   DragOverEvent,
   DragStartEvent,
-  UniqueIdentifier,
 } from "@dnd-kit/core";
-import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { AlertCircle, Circle, GripVertical } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
@@ -32,12 +31,12 @@ import { cn } from "#/lib/utils";
 import { AddTodoRow } from "./-AddTodoRow";
 import { PrioritySection } from "./-PrioritySection";
 import {
+  createDropResolver,
   findTodoSection,
   getTargetSection,
   getTodoSectionTargetId,
-  moveTodoPreview,
 } from "./-todoDrag";
-import type { TodoGroups } from "./-todoDrag";
+import type { DropPosition, TodoGroups } from "./-todoDrag";
 import { TODO_SECTION_LABELS, TODO_SECTION_ORDER } from "./-todoUtils";
 import type { TodoController } from "./-useTodoController";
 
@@ -61,33 +60,18 @@ function TodoBoardSkeleton({ compact }: { compact: boolean }) {
   );
 }
 
-function cloneGroups(groups: TodoGroups): TodoGroups {
-  return {
-    today: [...groups.today],
-    tomorrow: [...groups.tomorrow],
-    high: [...groups.high],
-    low: [...groups.low],
-  };
-}
-
-function isBelowTarget({ active, over }: DragOverEvent | DragEndEvent): boolean {
-  const translated = active.rect?.current?.translated;
-  if (!translated || !over?.rect) return false;
-  return translated.top > over.rect.top + over.rect.height / 2;
-}
-
 function TodoDragPreview({ todo, compact }: { todo: Todo; compact: boolean }) {
   return (
     <div
       data-testid="todo-drag-overlay"
       aria-hidden="true"
       className={cn(
-        "flex min-h-11 w-full items-center rounded-md bg-card px-2 text-foreground shadow-lg ring-1 ring-border",
-        compact ? "gap-1 text-sm" : "gap-2 text-base",
+        "todo-floating pointer-events-none flex h-full w-fit max-w-[80%] items-center rounded-md bg-card pl-1 pr-3 text-foreground shadow-lg ring-1 ring-primary/40",
+        compact ? "gap-2.5 text-sm" : "gap-2 text-base px-4",
       )}
     >
       <GripVertical className="size-4 shrink-0 text-muted-foreground" />
-      <Circle className="size-5 shrink-0 text-muted-foreground" />
+      <Circle className="size-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 truncate">{todo.name}</span>
     </div>
   );
@@ -96,10 +80,12 @@ function TodoDragPreview({ todo, compact }: { todo: Todo; compact: boolean }) {
 export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement {
   const compact = variant !== "full";
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [previewGroups, setPreviewGroups] = useState<TodoGroups | null>(null);
+  const [drop, setDrop] = useState<DropPosition | null>(null);
+  const [movingId, setMovingId] = useState<string | null>(null);
   const initialGroupsRef = useRef<TodoGroups | null>(null);
-  const previewGroupsRef = useRef<TodoGroups | null>(null);
-  const lastOverIdRef = useRef<UniqueIdentifier | null>(null);
+  const resolveDrop = useRef<ReturnType<typeof createDropResolver> | null>(null);
+  const pointerY = useRef<number | null>(null);
+  const lastPosition = useRef<DropPosition | null>(null);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 160, tolerance: 6 } }),
@@ -107,142 +93,101 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
-  const displayedGroups = previewGroups ?? controller.grouped;
-  const autoPlanned = new Set(
-    [...controller.grouped.today, ...controller.grouped.tomorrow]
-      .filter((t) => !t.today_date)
-      .map((t) => t.id),
+  const displayedGroups = controller.grouped;
+  const autoPlanned = useMemo(
+    () =>
+      new Set(
+        [...displayedGroups.today, ...displayedGroups.tomorrow]
+          .filter((t) => !t.today_date)
+          .map((t) => t.id),
+      ),
+    [displayedGroups],
   );
+  const isPending = useCallback(
+    (id: string) => controller.pendingIds.has(id),
+    [controller.pendingIds],
+  );
+  const isDragDisabled = useCallback((id: string) => autoPlanned.has(id), [autoPlanned]);
   const activeTodo = activeId
     ? (controller.todos.find((todo) => todo.id === activeId) ?? null)
     : null;
   const collisionDetectionStrategy: CollisionDetection = useCallback(
     (args) => {
-      const pointerCollisions = pointerWithin(args);
-      const collisions = pointerCollisions.length > 0 ? pointerCollisions : rectIntersection(args);
-      let overId = getFirstCollision(collisions, "id");
-
-      if (overId !== null) {
-        const section = getTargetSection(displayedGroups, String(overId));
-        if (section && String(overId) === getTodoSectionTargetId(section)) {
-          const sectionIds = new Set(displayedGroups[section].map((todo) => todo.id));
-          if (sectionIds.size > 0) {
-            overId =
-              getFirstCollision(
-                closestCenter({
-                  ...args,
-                  droppableContainers: args.droppableContainers.filter((container) =>
-                    sectionIds.has(String(container.id)),
-                  ),
-                }),
-                "id",
-              ) ?? overId;
-          }
-        }
-
-        lastOverIdRef.current = overId;
-        return [{ id: overId }];
-      }
-
-      return lastOverIdRef.current === null ? [] : [{ id: lastOverIdRef.current }];
+      pointerY.current = args.pointerCoordinates?.y ?? null;
+      const hits = args.pointerCoordinates ? pointerWithin(args) : rectIntersection(args);
+      // Rows and trailing zones are more specific than their parent section.
+      const row = hits.find(
+        (hit) => !TODO_SECTION_ORDER.some((section) => hit.id === getTodoSectionTargetId(section)),
+      );
+      if (row) return [row];
+      const id = getFirstCollision(hits, "id");
+      if (id == null) return [];
+      const section = getTargetSection(displayedGroups, String(id));
+      if (!section || !displayedGroups[section].length) return [{ id }];
+      const ids = new Set(displayedGroups[section].map((todo) => todo.id));
+      const nearest = closestCenter({
+        ...args,
+        droppableContainers: args.droppableContainers.filter((c) => ids.has(String(c.id))),
+      });
+      return nearest.length ? [nearest[0]] : [{ id }];
     },
     [displayedGroups],
   );
 
-  function updatePreview(next: TodoGroups) {
-    previewGroupsRef.current = next;
-    setPreviewGroups(next);
+  function getDrop({ over }: DragOverEvent | DragEndEvent) {
+    if (!over || !resolveDrop.current) return null;
+    const after =
+      pointerY.current !== null && over.rect
+        ? pointerY.current >= over.rect.top + over.rect.height / 2
+        : null;
+    return resolveDrop.current(String(over.id), after);
   }
 
   function finishDrag() {
     controller.setDragging(false);
     initialGroupsRef.current = null;
-    previewGroupsRef.current = null;
-    lastOverIdRef.current = null;
-    setPreviewGroups(null);
+    resolveDrop.current = null;
+    pointerY.current = null;
+    lastPosition.current = null;
+    setDrop(null);
     setActiveId(null);
   }
 
   function handleDragStart({ active }: DragStartEvent) {
     const id = String(active.id);
-    if (!controller.todos.some((todo) => todo.id === id)) return;
-    if (autoPlanned.has(id)) return;
-
-    const initial = cloneGroups(controller.grouped);
-    initialGroupsRef.current = initial;
-    lastOverIdRef.current = null;
-    updatePreview(cloneGroups(initial));
+    if (!findTodoSection(controller.grouped, id) || autoPlanned.has(id)) return;
+    initialGroupsRef.current = controller.grouped;
+    resolveDrop.current = createDropResolver(controller.grouped, id);
     setActiveId(id);
     controller.setDragging(true);
   }
 
   function handleDragOver(event: DragOverEvent) {
-    const { active, over } = event;
-    if (!over || !previewGroupsRef.current) return;
-
-    const next = moveTodoPreview(
-      previewGroupsRef.current,
-      String(active.id),
-      String(over.id),
-      isBelowTarget(event),
-    );
-    if (next !== previewGroupsRef.current) updatePreview(next);
+    const next = getDrop(event);
+    if (
+      next?.section === lastPosition.current?.section &&
+      next?.index === lastPosition.current?.index
+    )
+      return;
+    lastPosition.current = next;
+    setDrop(next);
   }
 
   function handleDragEnd(event: DragEndEvent) {
-    const { active, over } = event;
-    const activeId = String(active.id);
     const initial = initialGroupsRef.current;
-    let finalGroups = previewGroupsRef.current;
-
-    if (!over || !initial || !finalGroups) {
-      finishDrag();
-      return;
-    }
-
-    const overId = String(over.id);
-    const sourcePriority = findTodoSection(initial, activeId);
-    const currentPriority = findTodoSection(finalGroups, activeId);
-    const targetPriority = getTargetSection(finalGroups, overId);
-
-    if (!sourcePriority || !currentPriority || !targetPriority) {
-      finishDrag();
-      return;
-    }
-
-    if (sourcePriority === targetPriority && currentPriority === sourcePriority) {
-      const sourceTodos = initial[sourcePriority];
-      const sourceIndex = sourceTodos.findIndex((todo) => todo.id === activeId);
-      const overIndex = sourceTodos.findIndex((todo) => todo.id === overId);
-      const destinationIndex =
-        overId === getTodoSectionTargetId(sourcePriority, true)
-          ? sourceTodos.length - 1
-          : overIndex;
-
-      if (sourceIndex >= 0 && destinationIndex >= 0 && sourceIndex !== destinationIndex) {
-        void controller.reorder(
-          sourcePriority,
-          arrayMove(sourceTodos, sourceIndex, destinationIndex).map((todo) => todo.id),
-        );
-      }
-      finishDrag();
-      return;
-    }
-
-    finalGroups = moveTodoPreview(finalGroups, activeId, overId, isBelowTarget(event));
-    const finalPriority = findTodoSection(finalGroups, activeId);
-
-    if (finalPriority && finalPriority !== sourcePriority) {
-      const targetIndex = finalGroups[finalPriority].findIndex((todo) => todo.id === activeId);
-      if (targetIndex >= 0) void controller.move(activeId, finalPriority, targetIndex);
-    } else if (finalPriority) {
-      const originalIds = initial[finalPriority].map((todo) => todo.id);
-      const finalIds = finalGroups[finalPriority].map((todo) => todo.id);
-      if (originalIds.some((id, index) => id !== finalIds[index])) {
-        void controller.reorder(finalPriority, finalIds);
+    const id = String(event.active.id);
+    const position = getDrop(event);
+    if (initial && position) {
+      const { section, index } = position;
+      if (findTodoSection(initial, id) === section) {
+        const ids = initial[section].map((t) => t.id).filter((key) => key !== id);
+        ids.splice(index, 0, id);
+        void controller.reorder(section, ids);
+      } else {
+        setMovingId(id);
+        void controller.move(id, section, index).finally(() => setMovingId(null));
       }
     }
-
     finishDrag();
   }
 
@@ -280,13 +225,18 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
           <DndContext
             sensors={sensors}
             collisionDetection={collisionDetectionStrategy}
-            measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+            onDragMove={handleDragOver}
             onDragStart={handleDragStart}
             onDragOver={handleDragOver}
             onDragEnd={handleDragEnd}
             onDragCancel={finishDrag}
           >
-            <div className={cn("flex flex-col", compact ? "gap-1" : "gap-2")}>
+            <div
+              className={cn(
+                "flex flex-col",
+                variant === "overview" ? "gap-0" : compact ? "gap-1" : "gap-2",
+              )}
+            >
               {TODO_SECTION_ORDER.map((priority) => (
                 <PrioritySection
                   key={priority}
@@ -298,23 +248,31 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
                   onCreate={controller.create}
                   onUpdate={controller.update}
                   onDelete={controller.remove}
-                  isPending={(id) => controller.pendingIds.has(id)}
-                  isDragDisabled={(id) => autoPlanned.has(id)}
-                  animateRemoval={!activeId}
+                  isPending={isPending}
+                  isDragDisabled={isDragDisabled}
+                  animateRemoval={!activeId && !movingId}
+                  rowKeys={controller.rowKeys}
+                  creatingIds={controller.creatingIds}
+                  dropIndex={drop?.section === priority ? drop.index : undefined}
+                  activeId={activeId}
                 />
               ))}
               <div
                 className={cn(
-                  "border-t pt-1",
+                  variant === "overview" ? "pt-1" : "border-t pt-1",
                   variant === "compact" && "sticky bottom-0 z-10 bg-card",
                 )}
               >
                 <AddTodoRow compact={compact} onCreate={controller.create} />
               </div>
             </div>
-            <DragOverlay>
-              {activeTodo && <TodoDragPreview todo={activeTodo} compact={compact} />}
-            </DragOverlay>
+            {typeof document !== "undefined" &&
+              createPortal(
+                <DragOverlay dropAnimation={null}>
+                  {activeTodo && <TodoDragPreview todo={activeTodo} compact={compact} />}
+                </DragOverlay>,
+                document.body,
+              )}
           </DndContext>
           {controller.mutationError && (
             <Alert variant="destructive">

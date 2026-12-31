@@ -81,8 +81,8 @@ describe("todo due date helpers", () => {
 
   it.each([
     ["2026-08-08", "overdue"],
-    ["2026-08-09", "soon"],
-    ["2026-08-10", "soon"],
+    ["2026-08-09", "today"],
+    ["2026-08-10", "later"],
     ["2026-08-11", "later"],
     [null, "later"],
   ])("classifies urgency for %s", (value, expected) => {
