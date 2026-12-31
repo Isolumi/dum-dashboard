@@ -285,6 +285,8 @@ describe("TodoBentoCard", () => {
     });
     fireEvent.keyDown(screen.getByRole("textbox", { name: /new todo name/i }), { key: "Enter" });
 
+    const optimistic = screen.getByText("Created inline").closest('[role="listitem"]');
+    expect(optimistic?.getAttribute("aria-busy")).toBe("true");
     await waitFor(() =>
       expect(createTodo).toHaveBeenCalledWith({
         data: {
@@ -296,7 +298,9 @@ describe("TodoBentoCard", () => {
         },
       }),
     );
-    expect(await screen.findByRole("button", { name: "Created inline" })).toBeTruthy();
+    const saved = await screen.findByRole("button", { name: "Created inline" });
+    expect(saved.closest('[role="listitem"]')).toBe(optimistic);
+    expect(screen.getAllByText("Created inline")).toHaveLength(1);
     expectStillOnDashboard();
   });
 

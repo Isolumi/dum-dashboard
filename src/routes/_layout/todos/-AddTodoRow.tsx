@@ -1,8 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { ArrowUp, Plus, X } from "lucide-react";
 
-import { Button } from "#/components/ui/button";
-import { Input } from "#/components/ui/input";
 import { cn } from "#/lib/utils";
 import { formatTodoDueDate } from "./-todoDueDate";
 import { TODO_SECTION_LABELS, type TodoSection } from "./-todoUtils";
@@ -28,7 +26,7 @@ function AddTodoRowComponent({ onCreate, compact = false, section, onClose }: Ad
   useEffect(() => {
     if (!isExpanded && restoreFocusRef.current) {
       restoreFocusRef.current = false;
-      collapsedRowRef.current?.focus();
+      collapsedRowRef.current?.focus({ preventScroll: true });
     }
   }, [isExpanded]);
 
@@ -65,8 +63,8 @@ function AddTodoRowComponent({ onCreate, compact = false, section, onClose }: Ad
       <div
         ref={collapsedRowRef}
         className={cn(
-          "min-h-[44px] cursor-pointer items-center rounded-md transition-colors motion-reduce:transition-none hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-muted-foreground/40",
-          compact ? "grid grid-cols-[2.75rem_minmax(0,1fr)] gap-1 px-2" : "flex gap-2 px-4",
+          "todo-add-trigger min-h-[44px] cursor-pointer items-center rounded-md transition-colors motion-reduce:transition-none hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-muted-foreground/40",
+          compact ? "flex gap-2 px-2" : "flex gap-2 px-4",
         )}
         onClick={() => {
           setIsExpanded(true);
@@ -84,17 +82,15 @@ function AddTodoRowComponent({ onCreate, compact = false, section, onClose }: Ad
         role="button"
         aria-label="Add a new todo"
       >
-        <Plus className={cn("text-muted-foreground", compact && "justify-self-center")} />
-        <span className={cn("font-medium text-primary", compact ? "text-xs" : "text-sm")}>
-          Add a todo...
-        </span>
+        <Plus className={"size-4"} />
+        <span className={cn("font-medium", compact ? "text-xs" : "text-sm")}>Add a todo...</span>
       </div>
     );
   }
 
   return (
     <form
-      className="rounded-md bg-accent/30 ring-1 ring-inset ring-border/50"
+      className="todo-composer min-w-0 flex-1 rounded-md bg-accent/30 ring-1 ring-inset ring-border/50 focus-within:ring-primary/45"
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
         event.preventDefault();
@@ -105,15 +101,11 @@ function AddTodoRowComponent({ onCreate, compact = false, section, onClose }: Ad
         handleSubmit();
       }}
     >
-      <div
-        className={cn(
-          "min-h-[44px] items-center",
-          compact
-            ? "grid grid-cols-[minmax(5rem,1fr)_auto_auto] gap-1 px-2 py-1 sm:py-0"
-            : "flex gap-2 px-4",
-        )}
-      >
-        <Input
+      <div className="flex min-w-0 items-center gap-0.5 pl-2 pr-1">
+        <input
+          autoComplete="off"
+          aria-keyshortcuts="Enter Shift+Enter Escape"
+          title="Enter to save · Shift+Enter to add another · Esc to cancel"
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
@@ -128,14 +120,11 @@ function AddTodoRowComponent({ onCreate, compact = false, section, onClose }: Ad
           }}
           placeholder={section ? `Add to ${TODO_SECTION_LABELS[section]}…` : "Todo name..."}
           autoFocus
-          className={cn(
-            "h-9 flex-1 rounded-lg border border-input/40 bg-input/20 px-3 shadow-none transition-colors motion-reduce:transition-none placeholder:text-muted-foreground/60 focus-visible:border-muted-foreground/70 focus-visible:bg-input/30 focus-visible:ring-1 focus-visible:ring-muted-foreground/30",
-            compact ? "text-sm" : "text-base",
-          )}
+          className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/80 [@media(pointer:coarse)]:text-base"
           aria-label={section ? `New todo in ${TODO_SECTION_LABELS[section]}` : "New todo name"}
         />
 
-        <div className="w-11 shrink-0">
+        <div className="todo-new-date min-w-0 shrink-0 text-primary" data-selected={!!dueDate}>
           <TodoDueDatePicker
             presentation="dialog"
             value={dueDate}
@@ -146,26 +135,31 @@ function AddTodoRowComponent({ onCreate, compact = false, section, onClose }: Ad
             }}
             label="Choose date and time"
             compact={compact}
-            showValue={false}
+            showValue={!!dueDate}
+            displayLabel={dueDate ? formatTodoDueDate(dueDate, dueDateHasTime) : undefined}
           />
         </div>
 
-        <Button type="submit" disabled={!name.trim()} size="sm" className="h-9 min-h-0 shrink-0">
-          Add
-        </Button>
-      </div>
-      <div className="flex items-center justify-between gap-2 px-3 pb-1.5 text-xs text-muted-foreground">
-        {dueDate && (
-          <span className="text-primary">{formatTodoDueDate(dueDate, dueDateHasTime)}</span>
-        )}
-        <span className="hidden @lg/board:inline">Shift + Enter to add another</span>
         <button
-          type="button"
-          onClick={resetForm}
-          className="ml-auto min-h-7 rounded px-2 hover:bg-accent hover:text-foreground"
+          type="submit"
+          aria-label="Add"
+          title="Add · Enter"
+          disabled={!name.trim()}
+          className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground hover:bg-primary/85 disabled:bg-muted disabled:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:size-10"
         >
-          Cancel
+          <ArrowUp aria-hidden className="size-4" />
         </button>
+        {!section && (
+          <button
+            type="button"
+            aria-label="Cancel"
+            title="Cancel · Esc"
+            onClick={resetForm}
+            className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground [@media(pointer:coarse)]:size-10"
+          >
+            <X aria-hidden className="size-3.5" />
+          </button>
+        )}
       </div>
     </form>
   );

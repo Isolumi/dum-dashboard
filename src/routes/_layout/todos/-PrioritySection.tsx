@@ -1,8 +1,7 @@
 import { Plus, X } from "lucide-react";
 import { memo, useMemo, useEffect, useRef, useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
-import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
+import { SortableContext, useSortable } from "@dnd-kit/sortable";
 import {
   AnimatePresence,
   LazyMotion,
@@ -33,6 +32,9 @@ export interface PrioritySectionProps {
   isPending?: (id: string) => boolean;
   isDragDisabled?: (id: string) => boolean;
   animateRemoval?: boolean;
+  rowKeys?: ReadonlyMap<string, string>;
+  activeId?: string | null;
+  dropIndex?: number;
 }
 
 const SECTION_LABEL_STYLES: Record<TodoSection, string> = {
@@ -42,7 +44,10 @@ const SECTION_LABEL_STYLES: Record<TodoSection, string> = {
   low: "text-muted-foreground",
 };
 
-type SectionTodoRowProps = TodoRowProps & { section: TodoSection };
+type SectionTodoRowProps = TodoRowProps & { section: TodoSection; dropEdge?: "before" | "after" };
+
+// Only the overlay moves. Keep sortable registration for keyboard navigation.
+const stationaryStrategy = () => null;
 
 function RegisteredTodoRow({
   todo,
@@ -53,27 +58,16 @@ function RegisteredTodoRow({
   dragDisabled,
   section,
 }: SectionTodoRowProps) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useSortable({
     id: todo.id,
+    animateLayoutChanges: () => false,
+    transition: null,
     disabled: isPending ? true : { draggable: Boolean(dragDisabled), droppable: false },
     data: { section },
   });
 
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
-
   return (
-    <div ref={setNodeRef} style={style} className={cn(isDragging && "relative z-10 opacity-0")}>
+    <div ref={setNodeRef} className={cn(isDragging && "opacity-25")}>
       <TodoRow
         todo={todo}
         onUpdate={onUpdate}
@@ -89,7 +83,7 @@ function RegisteredTodoRow({
   );
 }
 
-function AnimatedTodoRow(props: SectionTodoRowProps) {
+const AnimatedTodoRow = memo(function AnimatedTodoRow(props: SectionTodoRowProps) {
   const [isPresent, safeToRemove] = usePresence();
   const animateRemoval = usePresenceData() !== false;
   const reducedMotion = useReducedMotion();
@@ -102,21 +96,21 @@ function AnimatedTodoRow(props: SectionTodoRowProps) {
   return (
     <m.div
       initial={false}
-      animate={{ height: "auto", opacity: 1 }}
+      data-drop={props.dropEdge}
       exit={{ height: 0, opacity: 0 }}
       onAnimationComplete={() => {
         if (!isPresent) safeToRemove?.();
       }}
-      transition={{ duration: 0.18, ease: "easeOut" }}
+      transition={{ duration: 0.13, ease: "easeOut" }}
       inert={!isPresent}
       aria-hidden={!isPresent || undefined}
-      className={cn(!isPresent && "pointer-events-none overflow-hidden")}
+      className={cn("todo-slot relative", !isPresent && "pointer-events-none overflow-hidden")}
     >
       {/* Unregister the sortable immediately; the exit copy is visual only. */}
       {isPresent ? <RegisteredTodoRow {...props} /> : <TodoRow {...props} dragDisabled isPending />}
     </m.div>
   );
-}
+});
 
 function PrioritySectionComponent({
   priority,
@@ -130,35 +124,41 @@ function PrioritySectionComponent({
   isPending,
   isDragDisabled,
   animateRemoval = true,
+  rowKeys,
+  dropIndex,
+  activeId,
 }: PrioritySectionProps) {
   const [adding, setAdding] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const AddIcon = adding ? X : Plus;
   const reducedMotion = useReducedMotion();
   const todoIds = useMemo(() => todos.map((todo) => todo.id), [todos]);
+  const targets = dropIndex === undefined ? [] : todoIds.filter((id) => id !== activeId);
+  const before = dropIndex === undefined ? undefined : targets[dropIndex];
+  const after = dropIndex === targets.length ? targets.at(-1) : undefined;
   const hasPendingTodo = todos.some((todo) => isPending?.(todo.id));
   const { setNodeRef: setDroppableNodeRef } = useDroppable({
     id: getTodoSectionTargetId(priority),
   });
-  const { isOver: isTrailingDropTargetActive, setNodeRef: setTrailingDropTargetRef } = useDroppable(
-    {
-      id: getTodoSectionTargetId(priority, true),
-    },
-  );
+  const { setNodeRef: setTrailingDropTargetRef } = useDroppable({
+    id: getTodoSectionTargetId(priority, true),
+  });
 
   return (
     <div
       ref={setDroppableNodeRef}
+      data-drop={dropIndex === 0 && !targets.length ? "after" : undefined}
       className={cn(
-        "flex flex-col",
-        compact ? "gap-0.5" : "gap-1",
+        "todo-group relative flex flex-col",
+        compact ? "gap-0" : "gap-1",
         overview && "border-b border-border/60 pb-1 last:border-none",
       )}
     >
       {/* Section header */}
       <div
         className={cn(
-          "flex items-center",
+          "todo-heading flex items-center",
+          adding && "is-adding",
           overview ? "gap-1 px-2 pt-1" : compact ? "gap-1 pr-2 pl-5 pt-1" : "gap-2 px-4 pt-2 pb-1",
         )}
       >
@@ -171,7 +171,23 @@ function PrioritySectionComponent({
         >
           {label}
         </span>
-        <span className="ml-1 text-xs tabular-nums text-muted-foreground">({todos.length})</span>
+        {!adding && (
+          <span className="ml-1 text-xs font-normal tabular-nums text-muted-foreground/80">
+            {todos.length}
+          </span>
+        )}
+        {adding && onCreate && (
+          <AddTodoRow
+            compact={compact}
+            section={priority}
+            onCreate={onCreate}
+            onClose={() => {
+              setAdding(false);
+              trigger.current?.focus({ preventScroll: true });
+            }}
+          />
+        )}
+
         {onCreate && (
           <button
             ref={trigger}
@@ -180,32 +196,17 @@ function PrioritySectionComponent({
             aria-expanded={adding}
             title={adding ? "Cancel" : `Add todo to ${label}`}
             onClick={() => setAdding(!adding)}
-            className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent aria-expanded:text-primary [@media(pointer:coarse)]:size-10"
+            className="todo-plus inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent aria-expanded:text-primary [@media(pointer:coarse)]:size-10"
           >
             <AddIcon aria-hidden className="size-4" />
           </button>
         )}
       </div>
-      {adding && onCreate && (
-        <AddTodoRow
-          compact={compact}
-          section={priority}
-          onCreate={onCreate}
-          onClose={() => {
-            setAdding(false);
-            trigger.current?.focus({ preventScroll: true });
-          }}
-        />
-      )}
-
       {/* Todo rows */}
       {(!overview || todos.length > 0) && (
-        <SortableContext items={todoIds} strategy={verticalListSortingStrategy}>
+        <SortableContext items={todoIds} strategy={stationaryStrategy}>
           <LazyMotion features={domAnimation}>
-            <div
-              role="list"
-              className={cn("relative", !adding && (compact ? "min-h-8" : "min-h-11"))}
-            >
+            <div role="list" className={cn("relative", compact ? "min-h-8" : "min-h-11")}>
               {todos.length === 0 && !adding && (
                 <m.p
                   initial={{ opacity: 0 }}
@@ -225,7 +226,10 @@ function PrioritySectionComponent({
               <AnimatePresence initial={false} custom={animateRemoval}>
                 {todos.map((todo) => (
                   <AnimatedTodoRow
-                    key={todo.id}
+                    key={rowKeys?.get(todo.id) ?? todo.id}
+                    dropEdge={
+                      todo.id === before ? "before" : todo.id === after ? "after" : undefined
+                    }
                     todo={todo}
                     section={priority}
                     onUpdate={onUpdate}
@@ -242,11 +246,7 @@ function PrioritySectionComponent({
             <div
               ref={setTrailingDropTargetRef}
               aria-hidden="true"
-              className={cn(
-                "rounded-sm transition-colors",
-                compact ? "h-2" : "h-3",
-                isTrailingDropTargetActive && "bg-accent",
-              )}
+              className={cn(overview ? "absolute inset-x-0 bottom-0 h-1" : compact ? "h-2" : "h-3")}
             />
           )}
         </SortableContext>
