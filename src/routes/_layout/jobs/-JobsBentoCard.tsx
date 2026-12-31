@@ -26,7 +26,10 @@ export function JobsBentoCard({ tool: _tool, data: _data }: { tool: ToolEntry; d
   const jobs = savedJobs.slice(0, MAX_JOBS);
 
   return (
-    <section aria-label="Jobs" className="rounded-lg border border-border bg-card p-4">
+    <section
+      aria-label="Jobs"
+      className="overview-jobs rounded-lg border border-border bg-card p-4"
+    >
       <div className="flex items-center justify-between gap-2">
         <Link
           to="/jobs"

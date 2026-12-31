@@ -191,10 +191,10 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
   return (
     <section
       aria-label="Todo board"
-      tabIndex={variant === "overview" ? 0 : -1}
+      tabIndex={-1}
       className={cn(
         "@container/board flex flex-col gap-2",
-        variant === "overview" && "max-h-[min(64svh,32rem)] overflow-y-auto scroll-py-2 rounded-md",
+        variant === "overview" && "max-h-[min(64svh,32rem)] overflow-y-auto gap-0 rounded-md",
         variant === "compact" && "max-h-[clamp(40rem,85svh,56rem)] overflow-y-auto",
       )}
     >
@@ -230,9 +230,16 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
               onDragCancel={finishDrag}
             >
               <div
+                tabIndex={variant === "overview" ? 0 : undefined}
+                role={variant === "overview" ? "group" : undefined}
+                aria-label={variant === "overview" ? "Todo sections" : undefined}
                 className={cn(
                   "flex flex-col",
-                  variant === "overview" ? "gap-0" : compact ? "gap-1" : "gap-2",
+                  variant === "overview"
+                    ? "flex-auto overflow-y-auto scroll-py-2 rounded-md"
+                    : compact
+                      ? "gap-1"
+                      : "gap-2",
                 )}
               >
                 {TODO_SECTION_ORDER.map((priority) => (
@@ -259,14 +266,6 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
                     activeId={activeId}
                   />
                 ))}
-                <div
-                  className={cn(
-                    variant === "overview" ? "pt-1" : "border-t pt-1",
-                    variant === "compact" && "sticky bottom-0 z-10 bg-card",
-                  )}
-                >
-                  <AddTodoRow compact={compact} onCreate={controller.create} />
-                </div>
               </div>
               {typeof document !== "undefined" &&
                 createPortal(
@@ -276,6 +275,14 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
                   document.body,
                 )}
             </DndContext>
+            <div
+              className={cn(
+                "shrink-0 border-t pt-1",
+                variant === "compact" && "sticky bottom-0 z-10 bg-card",
+              )}
+            >
+              <AddTodoRow compact={compact} onCreate={controller.create} />
+            </div>
           </TodoPickerLayout>
           {controller.mutationError && (
             <Alert variant="destructive">

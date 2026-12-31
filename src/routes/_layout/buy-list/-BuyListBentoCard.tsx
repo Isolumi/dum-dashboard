@@ -7,7 +7,10 @@ import { useBuyListController } from "./-useBuyListController";
 export function BuyListBentoCard({ tool: _tool, data: _data }: { tool: ToolEntry; data: unknown }) {
   const controller = useBuyListController();
   return (
-    <section aria-label="Buy list" className="rounded-lg border border-border bg-card p-4">
+    <section
+      aria-label="Buy list"
+      className="overview-buy-list rounded-lg border border-border bg-card p-4"
+    >
       <Link
         to="/buy-list"
         className="mb-3 flex min-h-7 items-center gap-2 rounded-sm text-sm font-semibold text-foreground outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"

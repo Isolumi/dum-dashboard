@@ -289,7 +289,10 @@ describe("TodoBoard", () => {
     const board = screen.getByRole("region", { name: "Todo board" });
     expect(board.className).toContain("max-h-[min(64svh,32rem)]");
     expect(board.className).toContain("overflow-y-auto");
-    expect(board.tabIndex).toBe(0);
+    const sections = screen.getByRole("group", { name: "Todo sections" });
+    expect(sections.tabIndex).toBe(0);
+    expect(sections.className).toContain("overflow-y-auto");
+    expect(sections.contains(board.querySelector(".todo-add-trigger"))).toBe(false);
   });
 
   it("gives compact boards room to grow with the viewport and keeps full boards unbounded", () => {
