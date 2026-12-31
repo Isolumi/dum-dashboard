@@ -103,6 +103,7 @@ vi.mock("#/lib/supabase-admin", () => ({
 const {
   CreateTodoSchema,
   MoveTodoSchema,
+  PlanTodoSchema,
   ReorderTodosSchema,
   normalizeCreateTodoFields,
   normalizeUpdateTodoFields,
@@ -351,6 +352,27 @@ describe("todo record operations", () => {
       vi.useRealTimers();
     }
   });
+  it("saves a deadline and returns to automatic placement in one guarded update", async () => {
+    const input = PlanTodoSchema.parse({
+      id: TODO_ID,
+      plan: null,
+      order: 0,
+      expected_date: "2026-09-10",
+      expected_priority: "high",
+      deadline: { due_date: "2026-09-20", due_date_has_time: false },
+    });
+    mocks.maybeSingleMock.mockResolvedValueOnce({ data: makeTodo(TODO_ID, "high"), error: null });
+    await planTodoRecord(input);
+    expect(mocks.updateMock).toHaveBeenCalledExactlyOnceWith({
+      today_date: null,
+      today_sort_order: null,
+      due_date: "2026-09-20",
+      due_date_has_time: false,
+    });
+    expect(mocks.eqMock).toHaveBeenCalledWith("today_date", "2026-09-10");
+    expect(mocks.eqMock).toHaveBeenCalledWith("priority", "high");
+  });
+
   it("rejects a conflicting schedule change without overwriting the task", async () => {
     mocks.maybeSingleMock.mockResolvedValueOnce({ data: null, error: null });
     await expect(

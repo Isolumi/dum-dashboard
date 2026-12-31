@@ -106,12 +106,50 @@ describe("TodoRow", () => {
       expect(control.parentElement?.className).not.toContain("text-todo-overdue");
     },
   );
-  it("counts an undated Today item's age using the Toronto date", () => {
+  it("never invents a deadline for a carried plan", () => {
     vi.setSystemTime(new Date("2026-08-09T03:30:00.000Z"));
     renderTodoRow({ todo: { ...highTodo, due_date: null, today_date: "2026-08-07" } });
-    expect(screen.getByRole("button", { name: /edit due date/i }).textContent).toBe("Yesterday");
+    expect(screen.getByRole("button", { name: /edit due date/i }).textContent).toBe("");
   });
 
+  it.each(["today", "tomorrow"] as const)(
+    "uses a short label only when the deadline matches %s",
+    (section) => {
+      const due_date = section === "today" ? "2026-08-09" : "2026-08-10";
+      renderTodoRow({ section, todo: { ...highTodo, due_date } });
+      const trigger = screen.getByRole("button", { name: /edit due date/i });
+      expect(trigger.textContent).toBe("Due");
+      expect(trigger.parentElement?.className).toContain(
+        section === "today" ? "text-health-warning" : "text-muted-foreground",
+      );
+    },
+  );
+  it("keeps a different deadline explicit and saves a plan-only change without rewriting it", () => {
+    const { onUpdate } = renderTodoRow({
+      section: "today",
+      compact: true,
+      todo: {
+        ...highTodo,
+        today_date: "2026-08-09",
+        due_date: "2026-08-14T15:30:24Z",
+        due_date_has_time: true,
+      },
+    });
+    const trigger = screen.getByRole("button", { name: /edit due date/i });
+    expect(trigger.textContent).toContain("Due Fri");
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: "Tomorrow" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onUpdate).toHaveBeenCalledExactlyOnceWith({ id: highTodo.id, plan: "tomorrow" });
+  });
+  it("does not change either field on cancel", () => {
+    const { onUpdate } = renderTodoRow({ section: "today" });
+    fireEvent.click(screen.getByRole("button", { name: /edit due date/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear due date" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
   it("updates a past deadline's age when the window regains focus", () => {
     vi.setSystemTime(new Date(2026, 7, 9, 12));
     renderTodoRow({ todo: { ...highTodo, due_date: "2026-08-08" } });
@@ -169,7 +207,7 @@ describe("TodoRow", () => {
         todo: { ...highTodo, due_date: "2026-08-10", today_date: "2026-08-08" },
       });
       expect(screen.getByRole("button", { name: /edit due date/i }).textContent).toBe(
-        compact ? "Tomorrow" : "Due tomorrow",
+        "Due tomorrow",
       );
       expect(screen.queryByText(/Overdue/)).toBeNull();
     },
@@ -185,7 +223,7 @@ describe("TodoRow", () => {
       },
     });
     expect(screen.getByRole("button", { name: /edit due date/i }).textContent).toBe(
-      "Today · 09:00",
+      "Overdue · 09:00",
     );
   });
 
@@ -216,19 +254,20 @@ describe("TodoRow", () => {
     expect(onUpdate).toHaveBeenCalledWith({ id: "todo-high", status: "complete" });
   });
   it.each([false, true])(
-    "uses the date control for an undated Today overdue label (compact=%s)",
+    "keeps the calendar available without a false overdue label (compact=%s)",
     (compact) => {
       renderTodoRow({ compact, todo: { ...highTodo, due_date: null, today_date: "2026-08-08" } });
       const dateControl = screen.getByRole("button", { name: /edit due date/i });
-      expect(dateControl.textContent).toBe("Yesterday");
-      expect(dateControl.querySelector("svg")).toBeNull();
+      expect(dateControl.textContent).toBe("");
+      expect(dateControl.parentElement?.className).toContain("text-muted-foreground");
+      expect(dateControl.querySelector("svg")).toBeTruthy();
       fireEvent.click(dateControl);
       expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
     },
   );
   it.each([false, true])("keeps tomorrow deadlines neutral (compact=%s)", (compact) => {
     renderTodoRow({ compact, todo: { ...highTodo, due_date: "2026-08-10" } });
-    expect(screen.getByText(compact ? "Tomorrow" : "Due tomorrow")).toBeTruthy();
+    expect(screen.getByText("Due tomorrow")).toBeTruthy();
     const control = screen.getByRole("button", { name: /edit due date/i });
     expect(control.parentElement?.className).toContain("text-muted-foreground");
   });
@@ -241,7 +280,7 @@ describe("TodoRow", () => {
   });
 
   it("switches from gray tomorrow to yellow today at midnight without a refresh", () => {
-    vi.setSystemTime(new Date(2026, 7, 9, 23, 59, 30));
+    vi.setSystemTime(new Date("2026-08-10T03:59:30Z"));
     renderTodoRow({ todo: { ...highTodo, due_date: "2026-08-10" } });
     expect(screen.getByText("Due tomorrow")).toBeTruthy();
     const control = screen.getByRole("button", { name: /edit due date/i });
@@ -317,7 +356,7 @@ describe("TodoRow", () => {
       compact,
       todo: {
         ...highTodo,
-        due_date: null,
+        due_date: "2026-08-08",
         today_date: "2026-08-08",
         today_sort_order: 0,
       },

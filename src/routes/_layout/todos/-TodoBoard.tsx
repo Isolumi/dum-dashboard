@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import {
   DndContext,
@@ -28,6 +28,7 @@ import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
 import type { Todo } from "#/lib/database.types";
 import { cn } from "#/lib/utils";
+import { TodoPickerLayout } from "./-TodoDueDatePicker";
 import { AddTodoRow } from "./-AddTodoRow";
 import { PrioritySection } from "./-PrioritySection";
 import {
@@ -37,7 +38,7 @@ import {
   getTodoSectionTargetId,
 } from "./-todoDrag";
 import type { DropPosition, TodoGroups } from "./-todoDrag";
-import { TODO_SECTION_LABELS, TODO_SECTION_ORDER } from "./-todoUtils";
+import { TODO_SECTION_LABELS, TODO_SECTION_ORDER, automaticDay } from "./-todoUtils";
 import type { TodoController } from "./-useTodoController";
 
 export interface TodoBoardProps {
@@ -94,23 +95,19 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
     }),
   );
   const displayedGroups = controller.grouped;
-  const autoPlanned = useMemo(
-    () =>
-      new Set(
-        [...displayedGroups.today, ...displayedGroups.tomorrow]
-          .filter((t) => !t.today_date)
-          .map((t) => t.id),
-      ),
-    [displayedGroups],
-  );
   const isPending = useCallback(
     (id: string) => controller.pendingIds.has(id),
     [controller.pendingIds],
   );
-  const isDragDisabled = useCallback((id: string) => autoPlanned.has(id), [autoPlanned]);
   const activeTodo = activeId
     ? (controller.todos.find((todo) => todo.id === activeId) ?? null)
     : null;
+  // Backlog drops clear the plan. If a deadline still puts the task in a
+  // day section, show where it will appear instead of a false insertion line.
+  const fallbackDay =
+    activeTodo && (drop?.section === "high" || drop?.section === "low")
+      ? automaticDay(activeTodo)
+      : null;
   const collisionDetectionStrategy: CollisionDetection = useCallback(
     (args) => {
       pointerY.current = args.pointerCoordinates?.y ?? null;
@@ -155,7 +152,7 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
 
   function handleDragStart({ active }: DragStartEvent) {
     const id = String(active.id);
-    if (!findTodoSection(controller.grouped, id) || autoPlanned.has(id)) return;
+    if (!findTodoSection(controller.grouped, id)) return;
     initialGroupsRef.current = controller.grouped;
     resolveDrop.current = createDropResolver(controller.grouped, id);
     setActiveId(id);
@@ -222,58 +219,64 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
               </AlertDescription>
             </Alert>
           )}
-          <DndContext
-            sensors={sensors}
-            collisionDetection={collisionDetectionStrategy}
-            onDragMove={handleDragOver}
-            onDragStart={handleDragStart}
-            onDragOver={handleDragOver}
-            onDragEnd={handleDragEnd}
-            onDragCancel={finishDrag}
-          >
-            <div
-              className={cn(
-                "flex flex-col",
-                variant === "overview" ? "gap-0" : compact ? "gap-1" : "gap-2",
-              )}
+          <TodoPickerLayout>
+            <DndContext
+              sensors={sensors}
+              collisionDetection={collisionDetectionStrategy}
+              onDragMove={handleDragOver}
+              onDragStart={handleDragStart}
+              onDragOver={handleDragOver}
+              onDragEnd={handleDragEnd}
+              onDragCancel={finishDrag}
             >
-              {TODO_SECTION_ORDER.map((priority) => (
-                <PrioritySection
-                  key={priority}
-                  overview={variant === "overview"}
-                  compact={compact}
-                  priority={priority}
-                  label={TODO_SECTION_LABELS[priority]}
-                  todos={displayedGroups[priority]}
-                  onCreate={controller.create}
-                  onUpdate={controller.update}
-                  onDelete={controller.remove}
-                  isPending={isPending}
-                  isDragDisabled={isDragDisabled}
-                  animateRemoval={!activeId && !movingId}
-                  rowKeys={controller.rowKeys}
-                  creatingIds={controller.creatingIds}
-                  dropIndex={drop?.section === priority ? drop.index : undefined}
-                  activeId={activeId}
-                />
-              ))}
               <div
                 className={cn(
-                  variant === "overview" ? "pt-1" : "border-t pt-1",
-                  variant === "compact" && "sticky bottom-0 z-10 bg-card",
+                  "flex flex-col",
+                  variant === "overview" ? "gap-0" : compact ? "gap-1" : "gap-2",
                 )}
               >
-                <AddTodoRow compact={compact} onCreate={controller.create} />
+                {TODO_SECTION_ORDER.map((priority) => (
+                  <PrioritySection
+                    key={priority}
+                    overview={variant === "overview"}
+                    compact={compact}
+                    priority={priority}
+                    label={TODO_SECTION_LABELS[priority]}
+                    todos={displayedGroups[priority]}
+                    onCreate={controller.create}
+                    onUpdate={controller.update}
+                    onDelete={controller.remove}
+                    isPending={isPending}
+                    animateRemoval={!activeId && !movingId}
+                    rowKeys={controller.rowKeys}
+                    creatingIds={controller.creatingIds}
+                    dropIndex={!fallbackDay && drop?.section === priority ? drop.index : undefined}
+                    dropHint={
+                      fallbackDay && drop?.section === priority
+                        ? `Shows in ${TODO_SECTION_LABELS[fallbackDay]}`
+                        : undefined
+                    }
+                    activeId={activeId}
+                  />
+                ))}
+                <div
+                  className={cn(
+                    variant === "overview" ? "pt-1" : "border-t pt-1",
+                    variant === "compact" && "sticky bottom-0 z-10 bg-card",
+                  )}
+                >
+                  <AddTodoRow compact={compact} onCreate={controller.create} />
+                </div>
               </div>
-            </div>
-            {typeof document !== "undefined" &&
-              createPortal(
-                <DragOverlay dropAnimation={null}>
-                  {activeTodo && <TodoDragPreview todo={activeTodo} compact={compact} />}
-                </DragOverlay>,
-                document.body,
-              )}
-          </DndContext>
+              {typeof document !== "undefined" &&
+                createPortal(
+                  <DragOverlay dropAnimation={null}>
+                    {activeTodo && <TodoDragPreview todo={activeTodo} compact={compact} />}
+                  </DragOverlay>,
+                  document.body,
+                )}
+            </DndContext>
+          </TodoPickerLayout>
           {controller.mutationError && (
             <Alert variant="destructive">
               <AlertCircle />

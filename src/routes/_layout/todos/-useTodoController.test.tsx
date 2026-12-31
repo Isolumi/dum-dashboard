@@ -299,7 +299,7 @@ describe("useTodoController", () => {
     expect(result.current.mutationError).toBeNull();
   });
 
-  it("does not persist a drag out of automatic Today", async () => {
+  it("updates backlog priority while the deadline still puts an automatic task in Today", async () => {
     vi.setSystemTime(new Date("2026-09-17T16:00:00Z"));
     const automatic = makeTodo({
       id: "automatic",
@@ -308,10 +308,75 @@ describe("useTodoController", () => {
     });
     const { result } = renderHook(() => useTodoController([automatic]));
     await act(async () => result.current.move("automatic", "low", 0));
-    expect(moveTodo).not.toHaveBeenCalled();
-    expect(result.current.grouped.today).toEqual([automatic]);
+    expect(moveTodo).toHaveBeenCalledOnce();
+    expect(result.current.grouped.today).toEqual([{ ...automatic, priority: "low" }]);
   });
 
+  it("drags a deadline-driven task from Tomorrow to Today without editing its deadline", async () => {
+    const todo = makeTodo({ due_date: "2026-07-02" });
+    const { result } = renderHook(() => useTodoController([todo]));
+    expect(result.current.grouped.tomorrow).toEqual([todo]);
+    await act(async () => result.current.move(todo.id, "today", 0));
+    expect(result.current.grouped.today[0]).toMatchObject({
+      today_date: "2026-07-01",
+      due_date: "2026-07-02",
+    });
+    expect(moveTodo).toHaveBeenCalledOnce();
+    expect(updateTodo).not.toHaveBeenCalled();
+  });
+  it("returns a plan to automatic deadline placement without clearing the deadline", async () => {
+    const todo = makeTodo({
+      today_date: "2026-07-01",
+      today_sort_order: 0,
+      due_date: "2026-07-02",
+    });
+    const saved = { ...todo, today_date: null, today_sort_order: null };
+    vi.mocked(planTodo).mockResolvedValueOnce(saved);
+    const { result } = renderHook(() => useTodoController([todo]));
+    await act(async () => result.current.update({ id: todo.id, plan: null }));
+    expect(result.current.grouped.tomorrow).toEqual([saved]);
+    expect(planTodo).toHaveBeenCalledWith({
+      data: {
+        id: todo.id,
+        expected_date: todo.today_date,
+        expected_priority: todo.priority,
+        order: 0,
+        plan: null,
+      },
+    });
+  });
+  it("rolls both fields back after a failed combined save", async () => {
+    const todo = makeTodo({ due_date: "2026-07-09" });
+    const pending = deferred<Todo>();
+    vi.mocked(planTodo).mockReturnValueOnce(pending.promise);
+    const { result } = renderHook(() => useTodoController([todo]));
+    let save!: Promise<void>;
+    act(() => {
+      save = result.current.update({
+        id: todo.id,
+        plan: "tomorrow",
+        due_date: null,
+        due_date_has_time: false,
+      });
+    });
+    expect(result.current.grouped.tomorrow[0]).toMatchObject({
+      today_date: "2026-07-02",
+      due_date: null,
+    });
+    expect(planTodo).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        plan: "tomorrow",
+        deadline: { due_date: null, due_date_has_time: false },
+      }),
+    });
+    await act(async () => {
+      pending.reject(new Error("conflict"));
+      await save;
+    });
+    expect(result.current.grouped.high).toEqual([todo]);
+    expect(result.current.mutationError).toBeTruthy();
+    expect(updateTodo).not.toHaveBeenCalled();
+  });
   it("reorders saved Today members only when automatic items share the display", async () => {
     vi.setSystemTime(new Date("2026-09-17T16:00:00Z"));
     const automatic = makeTodo({
