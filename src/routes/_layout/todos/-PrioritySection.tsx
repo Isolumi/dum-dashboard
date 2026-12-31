@@ -32,6 +32,7 @@ export interface PrioritySectionProps {
   isPending?: (id: string) => boolean;
   isDragDisabled?: (id: string) => boolean;
   animateRemoval?: boolean;
+  creatingIds?: ReadonlySet<string>;
   rowKeys?: ReadonlyMap<string, string>;
   activeId?: string | null;
   dropIndex?: number;
@@ -44,7 +45,11 @@ const SECTION_LABEL_STYLES: Record<TodoSection, string> = {
   low: "text-muted-foreground",
 };
 
-type SectionTodoRowProps = TodoRowProps & { section: TodoSection; dropEdge?: "before" | "after" };
+type SectionTodoRowProps = TodoRowProps & {
+  section: TodoSection;
+  creating?: boolean;
+  dropEdge?: "before" | "after";
+};
 
 // Only the overlay moves. Keep sortable registration for keyboard navigation.
 const stationaryStrategy = () => null;
@@ -84,6 +89,9 @@ function RegisteredTodoRow({
 }
 
 const AnimatedTodoRow = memo(function AnimatedTodoRow(props: SectionTodoRowProps) {
+  // Only animate a newly submitted row. Keep its entrance running if the save
+  // resolves mid-animation, even in a previously empty section.
+  const [entering, setEntering] = useState(Boolean(props.creating));
   const [isPresent, safeToRemove] = usePresence();
   const animateRemoval = usePresenceData() !== false;
   const reducedMotion = useReducedMotion();
@@ -97,6 +105,15 @@ const AnimatedTodoRow = memo(function AnimatedTodoRow(props: SectionTodoRowProps
     <m.div
       initial={false}
       data-drop={props.dropEdge}
+      data-entering={entering && isPresent && !reducedMotion ? "" : undefined}
+      onAnimationEnd={
+        entering
+          ? (event) => {
+              if (event.animationName === "todo-enter" && event.target === event.currentTarget)
+                setEntering(false);
+            }
+          : undefined
+      }
       exit={{ height: 0, opacity: 0 }}
       onAnimationComplete={() => {
         if (!isPresent) safeToRemove?.();
@@ -125,6 +142,7 @@ function PrioritySectionComponent({
   isDragDisabled,
   animateRemoval = true,
   rowKeys,
+  creatingIds,
   dropIndex,
   activeId,
 }: PrioritySectionProps) {
@@ -227,6 +245,7 @@ function PrioritySectionComponent({
                 {todos.map((todo) => (
                   <AnimatedTodoRow
                     key={rowKeys?.get(todo.id) ?? todo.id}
+                    creating={creatingIds?.has(todo.id)}
                     dropEdge={
                       todo.id === before ? "before" : todo.id === after ? "after" : undefined
                     }

@@ -89,6 +89,7 @@ export interface TodoController {
   todos: Todo[];
   grouped: TodoGroups;
   pendingIds: ReadonlySet<string>;
+  creatingIds?: ReadonlySet<string>;
   rowKeys?: ReadonlyMap<string, string>;
   status: "loading" | "ready" | "error";
   loadError: string | null;
@@ -113,6 +114,7 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [creatingIds, setCreatingIds] = useState<ReadonlySet<string>>(() => new Set());
   const [pendingPlan, setPendingPlan] = useState<{
     id: string;
     section: TodoSection;
@@ -336,6 +338,7 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
         created_at: new Date().toISOString(),
       };
       replaceTodos((current) => [...current, optimisticTodo]);
+      setCreatingIds((ids) => new Set(ids).add(optimisticTodo.id));
       markPending(optimisticTodo.id);
 
       try {
@@ -357,6 +360,11 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
         replaceTodos((current) => current.filter((todo) => todo.id !== optimisticTodo.id));
         setMutationError(SAVE_ERROR);
       } finally {
+        setCreatingIds((ids) => {
+          const remaining = new Set(ids);
+          remaining.delete(optimisticTodo.id);
+          return remaining;
+        });
         clearPending(optimisticTodo.id);
         endMutation();
       }
@@ -735,6 +743,7 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
     todos,
     grouped,
     rowKeys,
+    creatingIds,
     pendingIds,
     status,
     loadError,

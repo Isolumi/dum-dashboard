@@ -252,6 +252,7 @@ export function TodoBoard({ controller, variant }: TodoBoardProps): ReactElement
                   isDragDisabled={isDragDisabled}
                   animateRemoval={!activeId && !movingId}
                   rowKeys={controller.rowKeys}
+                  creatingIds={controller.creatingIds}
                   dropIndex={drop?.section === priority ? drop.index : undefined}
                   activeId={activeId}
                 />

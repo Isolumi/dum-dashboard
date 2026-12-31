@@ -287,6 +287,8 @@ describe("TodoBentoCard", () => {
 
     const optimistic = screen.getByText("Created inline").closest('[role="listitem"]');
     expect(optimistic?.getAttribute("aria-busy")).toBe("true");
+    const entering = optimistic?.closest("[data-entering]");
+    expect(entering).toBeTruthy();
     await waitFor(() =>
       expect(createTodo).toHaveBeenCalledWith({
         data: {
@@ -300,6 +302,7 @@ describe("TodoBentoCard", () => {
     );
     const saved = await screen.findByRole("button", { name: "Created inline" });
     expect(saved.closest('[role="listitem"]')).toBe(optimistic);
+    expect(saved.closest("[data-entering]")).toBe(entering);
     expect(screen.getAllByText("Created inline")).toHaveLength(1);
     expectStillOnDashboard();
   });
