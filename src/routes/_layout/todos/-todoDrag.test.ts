@@ -57,6 +57,27 @@ describe("todo drop positions", () => {
       index: 1,
     });
   });
+  it.each(["today", "tomorrow"] as const)(
+    "does not offer unsavable automatic reorders in %s",
+    (section) => {
+      const rows = [first, second].map((todo) => ({ ...todo, due_date: "2027-01-05" }));
+      const initial = { ...groups, high: [], [section]: rows };
+      const drop = createDropResolver(initial, first.id);
+      expect(drop(second.id, true)).toBeNull();
+      expect(drop(second.id, null)).toBeNull();
+      expect(drop("section-" + section + "-end", true)).toBeNull();
+      const other = section === "today" ? "tomorrow" : "today";
+      expect(drop("section-" + other, false)).toEqual({ section: other, index: 0 });
+      const planned = { ...rows[0], today_date: "2027-01-05", today_sort_order: 0 };
+      expect(
+        createDropResolver({ ...initial, [section]: [planned, rows[1]] }, first.id)(
+          second.id,
+          true,
+        ),
+      ).toBeNull();
+    },
+  );
+
   it("supports keyboard motion in both directions", () => {
     expect(createDropResolver(groups, first.id)(second.id, null)).toEqual({
       section: "high",

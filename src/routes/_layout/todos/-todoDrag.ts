@@ -46,13 +46,17 @@ export function createDropResolver(groups: TodoGroups, id: string) {
     { section: TodoSection; index: number; min: number; max: number }
   >();
   for (const section of TODO_SECTION_ORDER) {
+    // Deadline-only rows have no saved day order. They can be planned by
+    // dragging across sections, but cannot be reordered inside their day.
+    const daySection = section === "today" || section === "tomorrow";
+    if (source === section && daySection && !groups[source][from].today_date) continue;
     const rows = groups[section].filter((todo) => todo.id !== id);
     let min = 0,
       max = 0;
     for (const row of rows) {
       const deadline = dueDateSortValue(row) ?? Infinity;
       if (deadline < due) min++;
-      if (deadline <= due) max++;
+      if (deadline < due || (deadline === due && (!daySection || row.today_date))) max++;
     }
     rows.forEach((row, index) => targets.set(row.id, { section, index, min, max }));
     const end = { section, index: rows.length, min, max };

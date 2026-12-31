@@ -129,7 +129,14 @@ export async function createTodoRecord(input: z.infer<typeof CreateTodoSchema>):
 export async function planTodoRecord(input: z.infer<typeof PlanTodoSchema>): Promise<Todo> {
   let query = getSupabaseAdmin()
     .from("todos")
-    .update({ today_date: getPlanningDays()[input.plan], today_sort_order: input.order })
+    .update({
+      today_date: input.plan ? getPlanningDays()[input.plan] : null,
+      today_sort_order: input.plan ? input.order : null,
+      ...(input.deadline && {
+        due_date: input.deadline.due_date,
+        due_date_has_time: !!input.deadline.due_date && input.deadline.due_date_has_time,
+      }),
+    })
     .eq("id", input.id)
     .eq("priority", input.expected_priority)
     .neq("status", "complete");

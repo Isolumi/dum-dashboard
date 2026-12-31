@@ -4,7 +4,7 @@ import { ArrowUp, Plus, X } from "lucide-react";
 import { cn } from "#/lib/utils";
 import { formatTodoDueDate } from "./-todoDueDate";
 import { TODO_SECTION_LABELS, type TodoSection } from "./-todoUtils";
-import type { TodoCreateFields } from "./-useTodoController";
+import type { TodoCreateFields, TodoPlan } from "./-useTodoController";
 import { TodoDueDatePicker } from "./-TodoDueDatePicker";
 
 export interface AddTodoRowProps {
@@ -16,6 +16,8 @@ export interface AddTodoRowProps {
 
 function AddTodoRowComponent({ onCreate, compact = false, section, onClose }: AddTodoRowProps) {
   const [isExpanded, setIsExpanded] = useState(Boolean(section));
+  const initialPlan = section === "today" || section === "tomorrow" ? section : null;
+  const [plan, setPlan] = useState<TodoPlan>(initialPlan);
   const [name, setName] = useState("");
   const [dueDate, setDueDate] = useState<string | null>(null);
   const [dueDateHasTime, setDueDateHasTime] = useState(false);
@@ -35,9 +37,10 @@ function AddTodoRowComponent({ onCreate, compact = false, section, onClose }: Ad
     setName("");
     setDueDate(null);
     setDueDateHasTime(false);
+    setPlan(initialPlan);
     setIsExpanded(false);
     onClose?.();
-  }, [onClose]);
+  }, [onClose, initialPlan]);
 
   const handleSubmit = useCallback(
     (again = false) => {
@@ -45,17 +48,18 @@ function AddTodoRowComponent({ onCreate, compact = false, section, onClose }: Ad
       onCreate({
         name: name.trim(),
         priority: section === "high" ? "high" : "low",
-        ...(section === "today" || section === "tomorrow" ? { plan: section } : {}),
+        ...(plan ? { plan } : {}),
         due_date: dueDate,
         due_date_has_time: dueDateHasTime,
       });
       if (again) {
+        setPlan(initialPlan);
         setName("");
         setDueDate(null);
         setDueDateHasTime(false);
       } else resetForm();
     },
-    [name, dueDate, section, dueDateHasTime, onCreate, resetForm],
+    [name, dueDate, section, plan, initialPlan, dueDateHasTime, onCreate, resetForm],
   );
 
   if (!isExpanded) {
@@ -129,14 +133,24 @@ function AddTodoRowComponent({ onCreate, compact = false, section, onClose }: Ad
             presentation="dialog"
             value={dueDate}
             hasTime={dueDateHasTime}
-            onChange={(value, hasTime) => {
+            plan={plan}
+            onChange={(value, hasTime, nextPlan) => {
+              if (nextPlan !== undefined) setPlan(nextPlan);
               setDueDate(value);
               setDueDateHasTime(hasTime);
             }}
             label="Choose date and time"
             compact={compact}
-            showValue={!!dueDate}
-            displayLabel={dueDate ? formatTodoDueDate(dueDate, dueDateHasTime) : undefined}
+            showValue={!!dueDate || plan !== initialPlan}
+            displayLabel={
+              dueDate
+                ? formatTodoDueDate(dueDate, dueDateHasTime)
+                : plan !== initialPlan
+                  ? plan
+                    ? TODO_SECTION_LABELS[plan]
+                    : "Auto"
+                  : undefined
+            }
           />
         </div>
 

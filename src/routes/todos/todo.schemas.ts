@@ -28,7 +28,13 @@ function inferDueDateHasTime(value: string | null | undefined): boolean {
 const PlanSchema = z.enum(["today", "tomorrow"]);
 export const PlanTodoSchema = z.strictObject({
   id: z.string().uuid(),
-  plan: PlanSchema,
+  plan: PlanSchema.nullable(),
+  deadline: z
+    .strictObject({
+      due_date: TodoDueDateSchema.nullable(),
+      due_date_has_time: z.boolean(),
+    })
+    .optional(),
   expected_date: z.string().date().nullable(),
   expected_priority: z.enum(["high", "low"]),
   order: z.number().int().min(0).max(2147483647),

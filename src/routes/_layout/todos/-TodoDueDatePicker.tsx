@@ -1,6 +1,6 @@
 import { format } from "date-fns";
 import { CalendarIcon } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { createContext, useContext, useCallback, useEffect, useId, useMemo, useState } from "react";
 
 import { Button } from "#/components/ui/button";
 import { Calendar } from "#/components/ui/calendar";
@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "#/components/
 import { Input } from "#/components/ui/input";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "#/components/ui/popover";
 import { cn } from "#/lib/utils";
+import type { TodoPlan } from "./-useTodoController";
 
 import {
   DEFAULT_TODO_DUE_TIME,
@@ -17,9 +18,25 @@ import {
   toTodoDueDate,
 } from "./-todoDueDate";
 
+// One viewport listener for the whole board, including long lists.
+const DialogLayout = createContext(false);
+export function TodoPickerLayout({ children }: { children: React.ReactNode }) {
+  const [dialog, setDialog] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia?.("(max-width: 767px), (max-height: 680px)");
+    if (!media) return;
+    const sync = () => setDialog(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+  return <DialogLayout.Provider value={dialog}>{children}</DialogLayout.Provider>;
+}
+
 export interface TodoDueDatePickerProps {
   value: string | null;
-  onChange: (value: string | null, hasTime: boolean) => void;
+  plan?: TodoPlan;
+  onChange: (value: string | null, hasTime: boolean, plan?: TodoPlan) => void;
   label: string;
   compact?: boolean;
   disabled?: boolean;
@@ -34,6 +51,8 @@ export interface TodoDueDatePickerProps {
 export type TodoDueDatePickerPresentation = "popover" | "dialog";
 
 interface DueDatePanelProps {
+  plan?: TodoPlan;
+  onPlanChange: (value: TodoPlan) => void;
   dateInputId: string;
   dateValue: string;
   disabled: boolean;
@@ -50,6 +69,8 @@ interface DueDatePanelProps {
 }
 
 function DueDatePanel({
+  plan,
+  onPlanChange,
   dateInputId,
   dateValue,
   disabled,
@@ -66,9 +87,49 @@ function DueDatePanel({
 }: DueDatePanelProps) {
   return (
     <div className="flex flex-col gap-3 p-3">
-      <Calendar mode="single" selected={selectedDate} onSelect={onDateSelect} />
+      {plan !== undefined && (
+        <fieldset className="grid min-w-0 gap-1.5" disabled={disabled}>
+          <legend className="mb-3 text-xs font-medium text-muted-foreground">Plan for</legend>
+          <div className="grid grid-cols-3 gap-0.5 rounded-lg bg-muted/60 p-0.5">
+            {(
+              [
+                ["Auto", null],
+                ["Today", "today"],
+                ["Tomorrow", "tomorrow"],
+              ] as const
+            ).map(([name, day]) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={day === plan}
+                onClick={() => onPlanChange(day)}
+                className="min-h-8 rounded-md px-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-sm [@media(pointer:coarse)]:min-h-10"
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {plan === null
+              ? "Use the deadline or fall back to priority."
+              : plan === "tomorrow"
+                ? "Moves to Today at midnight."
+                : "Stays in Today until you finish or move it."}
+          </p>
+        </fieldset>
+      )}
+      <div className="flex items-center justify-between border-t border-border/60 pt-2 text-xs font-medium text-muted-foreground">
+        Deadline <span className="font-normal">Optional</span>
+      </div>
+      <Calendar
+        className="mx-auto bg-transparent [--cell-size:2rem]"
+        defaultMonth={selectedDate}
+        mode="single"
+        selected={selectedDate}
+        onSelect={onDateSelect}
+      />
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-2">
         <Input
           id={dateInputId}
           type="date"
@@ -88,7 +149,7 @@ function DueDatePanel({
         />
       </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-3">
+      <div className="sticky bottom-0 z-10 -mb-3 flex items-center justify-between gap-1 border-t border-border/60 bg-popover py-2">
         <Button
           type="button"
           variant="ghost"
@@ -96,7 +157,7 @@ function DueDatePanel({
           onClick={onClear}
           aria-label="Clear due date"
         >
-          Clear
+          Clear date
         </Button>
         <div className="flex items-center gap-1">
           <Button type="button" variant="ghost" disabled={disabled} onClick={onCancel}>
@@ -113,6 +174,7 @@ function DueDatePanel({
 
 export function TodoDueDatePicker({
   value,
+  plan,
   onChange,
   label,
   compact = false,
@@ -124,7 +186,9 @@ export function TodoDueDatePicker({
   presentation = "popover",
   now,
 }: TodoDueDatePickerProps) {
+  const dialogLayout = useContext(DialogLayout);
   const [open, setOpen] = useState(false);
+  const [draftPlan, setDraftPlan] = useState(plan);
   const [dateValue, setDateValue] = useState("");
   const [timeValue, setTimeValue] = useState("");
   const dateInputId = useId();
@@ -132,10 +196,11 @@ export function TodoDueDatePicker({
   const titleId = useId();
 
   const resetDraft = useCallback(() => {
+    setDraftPlan(plan);
     const next = getTodoDueDateInputValues(value, hasTime);
     setDateValue(next.dateValue);
     setTimeValue(next.timeValue);
-  }, [hasTime, value]);
+  }, [hasTime, value, plan]);
 
   useEffect(() => {
     if (!open) resetDraft();
@@ -146,11 +211,11 @@ export function TodoDueDatePicker({
     [dateValue],
   );
 
-  const displayValue = now
-    ? formatTodoDueDateLabel(value, hasTime, now)
-    : formatTodoDueDate(value, hasTime);
+  const displayValue =
+    displayLabel ??
+    (now ? formatTodoDueDateLabel(value, hasTime, now) : formatTodoDueDate(value, hasTime));
 
-  const displayContent = displayLabel ?? (displayValue || emptyLabel);
+  const displayContent = displayValue || emptyLabel;
   const compactIconOnly = compact && showValue && !displayContent;
 
   function handleOpenChange(nextOpen: boolean) {
@@ -165,18 +230,20 @@ export function TodoDueDatePicker({
 
   function commitDraft() {
     const committed = getTodoDueDateInputValues(value, hasTime);
-    if (committed.dateValue === dateValue && committed.timeValue === timeValue) {
-      setOpen(false);
-      return;
-    }
-
-    if (!dateValue) {
-      onChange(null, false);
-    } else if (!timeValue) {
-      onChange(dateValue, false);
-    } else {
-      onChange(toTodoDueDate(dateValue, timeValue), true);
-    }
+    const changed = committed.dateValue !== dateValue || committed.timeValue !== timeValue;
+    // Keep the exact timestamp (including seconds) on a plan-only edit.
+    const nextValue = !changed
+      ? value
+      : !dateValue
+        ? null
+        : timeValue
+          ? toTodoDueDate(dateValue, timeValue)
+          : dateValue;
+    const timed = changed
+      ? Boolean(dateValue && timeValue)
+      : Boolean(hasTime ?? committed.timeValue);
+    if (draftPlan !== plan) onChange(nextValue, timed, draftPlan);
+    else if (changed) onChange(nextValue, timed);
     setOpen(false);
   }
 
@@ -222,6 +289,8 @@ export function TodoDueDatePicker({
 
   const panel = (
     <DueDatePanel
+      plan={draftPlan}
+      onPlanChange={setDraftPlan}
       dateInputId={dateInputId}
       dateValue={dateValue}
       disabled={disabled}
@@ -268,7 +337,7 @@ export function TodoDueDatePicker({
     }
   };
 
-  if (presentation === "dialog") {
+  if (presentation === "dialog" || dialogLayout) {
     return (
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogTrigger render={renderTrigger()}>{triggerContents}</DialogTrigger>
@@ -292,7 +361,7 @@ export function TodoDueDatePicker({
       <PopoverContent
         data-testid="due-date-popover"
         aria-labelledby={titleId}
-        className="w-auto p-0"
+        className="max-h-[min(90dvh,var(--available-height))] w-[20rem] max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain p-0"
         align="end"
         onKeyDown={closeOnEscape}
       >

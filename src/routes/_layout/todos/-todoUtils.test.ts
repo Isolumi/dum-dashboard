@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { getPlanningDays } from "../../todos/-todoDates";
 import type { Todo } from "#/lib/database.types";
 import {
   getTorontoDateKey,
   getTodosInSavedOrder,
   groupAndSortTodos,
-  isTodoTodayOverdue,
-  isTodoDueSoon,
+  automaticDay,
   TODO_SECTION_ORDER,
 } from "./-todoUtils";
 
@@ -61,8 +61,8 @@ describe("Toronto planning days", () => {
   });
 
   it("keeps completed items archived and ignores absent or invalid deadlines", () => {
-    expect(isTodoDueSoon(makeTodo(), now)).toBe(false);
-    expect(isTodoDueSoon(makeTodo({ due_date: "invalid" }), now)).toBe(false);
+    expect(automaticDay(makeTodo(), getPlanningDays(now))).toBeNull();
+    expect(automaticDay(makeTodo({ due_date: "invalid" }), getPlanningDays(now))).toBeNull();
     expect(
       groupAndSortTodos([makeTodo({ due_date: "2026-09-17", status: "complete" })], now).today,
     ).toEqual([]);
@@ -72,8 +72,8 @@ describe("Toronto planning days", () => {
     const boundary = new Date("2026-09-18T04:00:00Z");
     for (const due_date of ["2026-09-19", "2026-09-19T00:00:00Z"]) {
       const todo = makeTodo({ due_date, due_date_has_time: false });
-      expect(isTodoDueSoon(todo, new Date(boundary.getTime() - 1))).toBe(false);
-      expect(isTodoDueSoon(todo, boundary)).toBe(true);
+      expect(automaticDay(todo, getPlanningDays(new Date(boundary.getTime() - 1)))).toBeNull();
+      expect(automaticDay(todo, getPlanningDays(boundary))).toBe("tomorrow");
     }
   });
 
@@ -94,6 +94,12 @@ describe("Toronto planning days", () => {
     expect(after.tomorrow).toEqual([]);
     expect(after.today).toEqual([due, planned, carry]);
     expect(planned.due_date).toBe("2029-01-01");
+  });
+  it("keeps equal-deadline manual rows reorderable ahead of automatic rows", () => {
+    const due_date = "2026-09-18";
+    const automatic = makeTodo({ due_date, sort_order: 0 });
+    const planned = makeTodo({ due_date, today_date: due_date, today_sort_order: 5 });
+    expect(groupAndSortTodos([automatic, planned], now).tomorrow).toEqual([planned, automatic]);
   });
   it("gives a manual plan precedence over a conflicting deadline", () => {
     const later = makeTodo({ today_date: "2026-09-18", due_date: "2026-09-14" });
@@ -333,19 +339,9 @@ describe("Today dates", () => {
     expect(getTorontoDateKey(new Date("2026-09-14T02:30:00.000Z"))).toBe("2026-09-13");
   });
 
-  it("keeps an unfinished Today todo and marks it overdue after its assigned day", () => {
-    const todo = makeTodo({ today_date: "2026-09-12" });
-
-    expect(isTodoTodayOverdue(todo, new Date("2026-09-13T16:00:00.000Z"))).toBe(true);
-    expect(groupAndSortTodos([todo]).today).toEqual([todo]);
-  });
-
-  it("does not mark completed or current-day Today todos overdue", () => {
-    const now = new Date("2026-09-13T16:00:00.000Z");
-
-    expect(isTodoTodayOverdue(makeTodo({ today_date: "2026-09-13" }), now)).toBe(false);
-    expect(
-      isTodoTodayOverdue(makeTodo({ today_date: "2026-09-12", status: "complete" }), now),
-    ).toBe(false);
+  it("carries a planned task forward without assigning a deadline", () => {
+    const todo = makeTodo({ today_date: "2026-09-12", due_date: null });
+    expect(groupAndSortTodos([todo], new Date("2026-09-13T16:00:00Z")).today).toEqual([todo]);
+    expect(todo.due_date).toBeNull();
   });
 });

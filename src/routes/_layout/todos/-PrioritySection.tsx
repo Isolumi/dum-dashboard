@@ -30,12 +30,12 @@ export interface PrioritySectionProps {
   compact?: boolean;
   overview?: boolean;
   isPending?: (id: string) => boolean;
-  isDragDisabled?: (id: string) => boolean;
   animateRemoval?: boolean;
   creatingIds?: ReadonlySet<string>;
   rowKeys?: ReadonlyMap<string, string>;
   activeId?: string | null;
   dropIndex?: number;
+  dropHint?: string;
 }
 
 const SECTION_LABEL_STYLES: Record<TodoSection, string> = {
@@ -75,6 +75,7 @@ function RegisteredTodoRow({
     <div ref={setNodeRef} className={cn(isDragging && "opacity-25")}>
       <TodoRow
         todo={todo}
+        section={section}
         onUpdate={onUpdate}
         onDelete={onDelete}
         dragListeners={isPending || dragDisabled ? undefined : listeners}
@@ -139,11 +140,11 @@ function PrioritySectionComponent({
   compact = false,
   overview = false,
   isPending,
-  isDragDisabled,
   animateRemoval = true,
   rowKeys,
   creatingIds,
   dropIndex,
+  dropHint,
   activeId,
 }: PrioritySectionProps) {
   const [adding, setAdding] = useState(false);
@@ -192,6 +193,11 @@ function PrioritySectionComponent({
         {!adding && (
           <span className="ml-1 text-xs font-normal tabular-nums text-muted-foreground/80">
             {todos.length}
+          </span>
+        )}
+        {dropHint && (
+          <span role="status" className="ml-2 text-xs text-primary">
+            {dropHint}
           </span>
         )}
         {adding && onCreate && (
@@ -255,7 +261,7 @@ function PrioritySectionComponent({
                     onDelete={onDelete}
                     compact={compact}
                     isPending={isPending?.(todo.id)}
-                    dragDisabled={hasPendingTodo || isDragDisabled?.(todo.id)}
+                    dragDisabled={hasPendingTodo}
                   />
                 ))}
               </AnimatePresence>
