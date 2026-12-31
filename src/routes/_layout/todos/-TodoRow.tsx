@@ -92,7 +92,7 @@ function TodoRowComponent({
   const dateLabel = todo.due_date
     ? dateUrgency === "overdue"
       ? formatTodoPastDateLabel(todo.due_date, todo.due_date_has_time, now)
-      : formatTodoDueDateLabel(todo.due_date, todo.due_date_has_time, now).replace(
+      : formatTodoDueDateLabel(todo.due_date, todo.due_date_has_time, now, compact).replace(
           /, (\d{2}:\d{2})$/,
           " · $1",
         )
@@ -102,7 +102,7 @@ function TodoRowComponent({
   const dueDateColour =
     urgency === "overdue" || isTodayOverdue
       ? "text-todo-overdue"
-      : urgency === "soon"
+      : urgency === "today"
         ? "text-health-warning"
         : "text-muted-foreground";
 
@@ -143,11 +143,11 @@ function TodoRowComponent({
     <div
       role="listitem"
       data-dated={Boolean(dateLabel)}
+      data-compact={compact}
+      aria-busy={isPending}
       className={cn(
         "group min-h-[44px] items-center rounded-md transition-colors motion-reduce:transition-none hover:bg-accent",
-        compact
-          ? "grid grid-cols-[1rem_2.75rem_minmax(0,1fr)_auto] gap-0.5 px-1"
-          : "flex gap-1 px-4",
+        compact ? "grid gap-0.5 px-1" : "flex gap-1 px-4",
         "todo-item",
         todo.status === "complete" && "opacity-60",
       )}
@@ -227,79 +227,36 @@ function TodoRowComponent({
           >
             {todo.name}
           </span>
-          {isPending && (
-            <span className="ml-2 shrink-0 text-xs text-muted-foreground">Saving…</span>
-          )}
+          {isPending && <span className="sr-only">Saving…</span>}
         </button>
       )}
 
-      {compact ? (
-        <div className="todo-compact-actions flex shrink-0 items-center gap-0.5">
-          <div
-            className={cn(
-              "flex shrink-0 items-center justify-end gap-1 text-right",
-              todo.due_date || isTodayOverdue ? "w-32" : "w-9 [@media(pointer:coarse)]:w-11",
-              dueDateColour,
-            )}
-          >
-            <TodoDueDatePicker
-              displayLabel={dateLabel}
-              value={todo.due_date}
-              onChange={(due_date, due_date_has_time) =>
-                onUpdate({ id: todo.id, due_date, due_date_has_time })
-              }
-              label={`Edit due date for "${todo.name}"`}
-              compact
-              hasTime={todo.due_date_has_time}
-              now={now}
-              disabled={isPending}
-            />
-          </div>
-
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onDelete(todo.id)}
+      <div className="todo-actions flex shrink-0 items-center gap-0.5">
+        <div className={cn("todo-date flex items-center justify-end text-right", dueDateColour)}>
+          <TodoDueDatePicker
+            displayLabel={dateLabel}
+            value={todo.due_date}
+            onChange={(due_date, due_date_has_time) =>
+              onUpdate({ id: todo.id, due_date, due_date_has_time })
+            }
+            label={`Edit due date for "${todo.name}"`}
+            compact={compact}
+            hasTime={todo.due_date_has_time}
+            now={now}
             disabled={isPending}
-            aria-label={`Delete "${todo.name}"`}
-            className="todo-remove size-9 shrink-0 opacity-0 transition-opacity motion-reduce:transition-none hover:text-destructive group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:size-11 [@media(pointer:coarse)]:opacity-100"
-          >
-            <Trash2 />
-          </Button>
+          />
         </div>
-      ) : (
-        <>
-          <div
-            className={cn(
-              "todo-full-date flex w-40 shrink-0 items-center justify-end gap-1 text-right",
-              dueDateColour,
-            )}
-          >
-            <TodoDueDatePicker
-              displayLabel={dateLabel}
-              value={todo.due_date}
-              onChange={(due_date, due_date_has_time) =>
-                onUpdate({ id: todo.id, due_date, due_date_has_time })
-              }
-              label={`Edit due date for "${todo.name}"`}
-              hasTime={todo.due_date_has_time}
-              now={now}
-              disabled={isPending}
-            />
-          </div>
-
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onDelete(todo.id)}
-            disabled={isPending}
-            aria-label={`Delete "${todo.name}"`}
-            className="todo-remove size-11 shrink-0 opacity-0 transition-opacity motion-reduce:transition-none hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100"
-          >
-            <Trash2 />
-          </Button>
-        </>
-      )}
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => onDelete(todo.id)}
+          disabled={isPending}
+          aria-label={`Delete "${todo.name}"`}
+          className="todo-remove size-7 shrink-0 text-muted-foreground opacity-0 transition-opacity motion-reduce:transition-none hover:text-destructive group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:size-11 [@media(pointer:coarse)]:opacity-100"
+        >
+          <Trash2 className="size-3.5" />
+        </Button>
+      </div>
     </div>
   );
 }

@@ -19,7 +19,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("removes completed rows without an animation when reduced motion is requested", () => {
+it("adds and removes rows without animation when reduced motion is requested", () => {
   const todo: Todo = {
     id: "test",
     name: "Reduced motion task",
@@ -33,7 +33,10 @@ it("removes completed rows without an animation when reduced motion is requested
     due_date_has_time: false,
   };
   const props = { priority: "low" as const, label: "Low", onUpdate: vi.fn(), onDelete: vi.fn() };
-  const { rerender } = render(<PrioritySection {...props} todos={[todo]} />);
+  const { rerender } = render(
+    <PrioritySection {...props} todos={[todo]} creatingIds={new Set([todo.id])} />,
+  );
+  expect(screen.getByRole("listitem").closest("[data-entering]")).toBeNull();
   rerender(<PrioritySection {...props} todos={[]} />);
   expect(screen.queryByText("Reduced motion task")).toBeNull();
   expect(screen.getByText("No items")).toBeTruthy();

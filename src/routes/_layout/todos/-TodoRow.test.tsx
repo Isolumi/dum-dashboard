@@ -157,7 +157,7 @@ describe("TodoRow", () => {
       expect(control.textContent).toBe("Yesterday");
       expect(screen.queryByText(/Overdue/)).toBeNull();
       fireEvent.click(control);
-      expect(screen.getByRole("button", { name: "Done", exact: true })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
     },
   );
 
@@ -169,7 +169,7 @@ describe("TodoRow", () => {
         todo: { ...highTodo, due_date: "2026-08-10", today_date: "2026-08-08" },
       });
       expect(screen.getByRole("button", { name: /edit due date/i }).textContent).toBe(
-        "Due tomorrow",
+        compact ? "Tomorrow" : "Due tomorrow",
       );
       expect(screen.queryByText(/Overdue/)).toBeNull();
     },
@@ -223,18 +223,15 @@ describe("TodoRow", () => {
       expect(dateControl.textContent).toBe("Yesterday");
       expect(dateControl.querySelector("svg")).toBeNull();
       fireEvent.click(dateControl);
-      expect(screen.getByRole("button", { name: "Done", exact: true })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
     },
   );
-  it.each([false, true])(
-    "uses warning colour only for approaching incomplete dates (compact=%s)",
-    (compact) => {
-      renderTodoRow({ compact, todo: { ...highTodo, due_date: "2026-08-10" } });
-      expect(screen.getByText("Due tomorrow")).toBeTruthy();
-      const control = screen.getByRole("button", { name: /edit due date/i });
-      expect(control.parentElement?.className).toContain("text-health-warning");
-    },
-  );
+  it.each([false, true])("keeps tomorrow deadlines neutral (compact=%s)", (compact) => {
+    renderTodoRow({ compact, todo: { ...highTodo, due_date: "2026-08-10" } });
+    expect(screen.getByText(compact ? "Tomorrow" : "Due tomorrow")).toBeTruthy();
+    const control = screen.getByRole("button", { name: /edit due date/i });
+    expect(control.parentElement?.className).toContain("text-muted-foreground");
+  });
 
   it.each(["2026-08-08", "2026-08-10"])("does not warn for completed items due %s", (due_date) => {
     renderTodoRow({ todo: { ...highTodo, due_date, status: "complete" } });
@@ -243,14 +240,17 @@ describe("TodoRow", () => {
     expect(wrapper?.className).not.toMatch(/text-todo-overdue|text-health-warning/);
   });
 
-  it("updates the relative label at midnight without a refresh", () => {
+  it("switches from gray tomorrow to yellow today at midnight without a refresh", () => {
     vi.setSystemTime(new Date(2026, 7, 9, 23, 59, 30));
     renderTodoRow({ todo: { ...highTodo, due_date: "2026-08-10" } });
     expect(screen.getByText("Due tomorrow")).toBeTruthy();
+    const control = screen.getByRole("button", { name: /edit due date/i });
+    expect(control.parentElement?.className).toContain("text-muted-foreground");
     act(() => {
       vi.advanceTimersByTime(60_000);
     });
     expect(screen.getByText("Due today")).toBeTruthy();
+    expect(control.parentElement?.className).toContain("text-health-warning");
   });
 
   it("updates urgency after a timed deadline without a refresh", () => {
@@ -396,10 +396,10 @@ describe("TodoRow", () => {
     const trigger = screen.getByRole("button", { name: /edit due date for "deploy app"/i });
     const value = trigger.querySelector("span");
 
-    expect(trigger.parentElement?.className).toContain("w-32");
+    expect(trigger.parentElement?.className).toContain("todo-date");
     expect(trigger.className).toContain("overflow-hidden");
     expect(value?.className).toContain("min-w-0");
-    expect(value?.className).toContain("whitespace-normal");
+    expect(value?.className).toContain("whitespace-nowrap");
     expect(value?.className).not.toContain("truncate");
   });
 
@@ -446,7 +446,7 @@ describe("TodoRow", () => {
     const statusControl = screen.getByRole("button", { name: /mark "deploy app" as complete/i });
     const dragControl = screen.getByRole("button", { name: /drag to move "deploy app"/i });
 
-    expect(row.className).toContain("grid-cols-[1rem_2.75rem_minmax(0,1fr)_auto]");
+    expect(row.className).toContain("grid");
     expect(row.className).toContain("gap-0.5");
     expect(row.className).toContain("px-1");
     expect(dragControl.className).toContain("w-4");
@@ -494,9 +494,9 @@ describe("TodoRow", () => {
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(actionRail?.className).toContain("gap-0.5");
-    expect(calendarWrapper?.className).toContain("w-9");
-    expect(calendarWrapper?.className).toContain("[@media(pointer:coarse)]:w-11");
-    expect(trash.className).toContain("size-9");
+    expect(calendarWrapper?.className).toContain("todo-date");
+    expect(calendar.className).toContain("[@media(pointer:coarse)]:size-11");
+    expect(trash.className).toContain("size-7");
     expect(trash.className).toContain("[@media(pointer:coarse)]:size-11");
     expect(trash.className).toContain("opacity-0");
     expect(trash.className).toContain("group-hover:opacity-100");

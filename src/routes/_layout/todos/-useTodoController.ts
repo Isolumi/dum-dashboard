@@ -89,6 +89,8 @@ export interface TodoController {
   todos: Todo[];
   grouped: TodoGroups;
   pendingIds: ReadonlySet<string>;
+  creatingIds?: ReadonlySet<string>;
+  rowKeys?: ReadonlyMap<string, string>;
   status: "loading" | "ready" | "error";
   loadError: string | null;
   mutationError: string | null;
@@ -112,6 +114,14 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [creatingIds, setCreatingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [pendingPlan, setPendingPlan] = useState<{
+    id: string;
+    section: TodoSection;
+    index: number;
+  } | null>(null);
+  // Keep the same React element when the server assigns its permanent id.
+  const [rowKeys, setRowKeys] = useState<ReadonlyMap<string, string>>(() => new Map());
   const todosRef = useRef(initialTodos ?? []);
   const pendingIdsRef = useRef(new Set<string>());
   const updatingIdsRef = useRef(new Set<string>());
@@ -218,7 +228,8 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
           mutationActiveAtRequestStart ||
           mutationCountRef.current > 0 ||
           mutationRevisionRef.current !== revisionAtRequestStart;
-        if (!mutationOverlappedRequest) {
+        // A refresh may have started just before the user grabbed a row.
+        if (!mutationOverlappedRequest && !draggingRef.current) {
           replaceTodos(() => fresh);
           cache.save(fresh);
           setLoadError(null);
@@ -311,6 +322,9 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
       beginMutation();
       const priorityTodos = todosRef.current.filter((todo) => todo.priority === fields.priority);
       const order = Math.max(-1, ...priorityTodos.map((todo) => todo.sort_order)) + 1;
+      const plannedOrder = fields.plan
+        ? Math.max(-1, ...todosRef.current.map((todo) => todo.today_sort_order ?? -1)) + 1
+        : null;
       const optimisticTodo: Todo = {
         id: crypto.randomUUID(),
         name,
@@ -320,10 +334,11 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
         due_date_has_time: fields.due_date_has_time,
         sort_order: order,
         today_date: fields.plan ? getPlanningDays()[fields.plan] : null,
-        today_sort_order: fields.plan ? order : null,
+        today_sort_order: plannedOrder,
         created_at: new Date().toISOString(),
       };
       replaceTodos((current) => [...current, optimisticTodo]);
+      setCreatingIds((ids) => new Set(ids).add(optimisticTodo.id));
       markPending(optimisticTodo.id);
 
       try {
@@ -337,6 +352,7 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
             due_date_has_time: fields.due_date_has_time,
           },
         });
+        setRowKeys((keys) => new Map(keys).set(created.id, optimisticTodo.id));
         replaceTodos((current) =>
           current.map((todo) => (todo.id === optimisticTodo.id ? created : todo)),
         );
@@ -344,6 +360,11 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
         replaceTodos((current) => current.filter((todo) => todo.id !== optimisticTodo.id));
         setMutationError(SAVE_ERROR);
       } finally {
+        setCreatingIds((ids) => {
+          const remaining = new Set(ids);
+          remaining.delete(optimisticTodo.id);
+          return remaining;
+        });
         clearPending(optimisticTodo.id);
         endMutation();
       }
@@ -586,6 +607,11 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
             today_date: getPlanningDays(displayedAt)[targetSection],
             today_sort_order: order,
           };
+          // Planning appends on the server. Keep the requested position visible
+          // until its separate reorder has taken over or the plan fails.
+          const plan = { id, section: targetSection, index: normalizedTargetIndex };
+          const finishPlan = () => setPendingPlan((current) => (current === plan ? null : current));
+          if (savedTargetIndex < targetTodos.length - 1) setPendingPlan(plan);
           markBlockedPendingIds([id]);
           beginMutation();
           replaceTodos((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)));
@@ -615,7 +641,9 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
             void reorder(
               targetSection,
               targetTodos.map((todo) => todo.id),
-            );
+            ).finally(finishPlan);
+          } else {
+            finishPlan();
           }
           return;
         }
@@ -701,11 +729,21 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
   );
 
   const retry = useCallback(async (): Promise<void> => loadTodos(), [loadTodos]);
-  const grouped = useMemo(() => groupAndSortTodos(todos, now), [todos, now]);
+  const grouped = useMemo(() => {
+    const groups = groupAndSortTodos(todos, now);
+    if (pendingPlan) {
+      const rows = groups[pendingPlan.section];
+      const from = rows.findIndex((todo) => todo.id === pendingPlan.id);
+      if (from >= 0) rows.splice(pendingPlan.index, 0, ...rows.splice(from, 1));
+    }
+    return groups;
+  }, [todos, now, pendingPlan]);
 
   return {
     todos,
     grouped,
+    rowKeys,
+    creatingIds,
     pendingIds,
     status,
     loadError,

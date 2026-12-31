@@ -202,8 +202,7 @@ describe("AddTodoRow (expanded state)", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /^done$/i }));
     const dateTrigger = screen.getByRole("button", { name: /choose date and time/i });
-    expect(dateTrigger.textContent?.trim()).toBe("");
-    expect(dateTrigger.querySelector("svg")).toBeTruthy();
+    expect(dateTrigger.textContent?.trim()).toBe("Dec 25, 14:30");
     fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
 
     expect(onCreate).toHaveBeenCalledWith({
@@ -246,7 +245,7 @@ describe("AddTodoRow (compact state)", () => {
     expect(container.querySelector("input[aria-label='New todo name']")).toBeTruthy();
   });
 
-  it("keeps the expanded controls within the collapsed 44px row footprint", () => {
+  it("keeps quick entry and its controls together on one line", () => {
     const { container } = render(
       React.createElement(AddTodoRow, { compact: true, onCreate: noopCreate }),
     );
@@ -258,16 +257,17 @@ describe("AddTodoRow (compact state)", () => {
     const dateTrigger = screen.getByRole("button", { name: /choose date and time/i });
     const addButton = screen.getByRole("button", { name: /^add$/i });
 
-    expect(controls?.className).toContain("min-h-[44px]");
-    expect(controls?.className).toContain("px-2");
-    expect(controls?.className).toContain("py-1");
-    expect(controls?.className).toContain("sm:py-0");
-    expect(controls?.className).toContain("grid-cols-[minmax(5rem,1fr)_auto_auto]");
-    expect(controls?.className).not.toContain("sm:grid-cols");
-    expect(nameInput.className).toContain("h-9");
-    expect(dateTrigger.className).toContain("h-9");
-    expect(addButton.className).toContain("h-9");
-    expect(addButton.className).not.toContain("col-span");
+    expect(form?.children).toHaveLength(1);
+    expect(controls?.className).toContain("flex");
+    expect(document.activeElement).toBe(nameInput);
+    for (const element of [
+      nameInput,
+      dateTrigger,
+      addButton,
+      screen.getByRole("button", { name: "Cancel" }),
+    ]) {
+      expect(controls?.contains(element)).toBe(true);
+    }
   });
 });
 

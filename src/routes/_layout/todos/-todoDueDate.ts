@@ -42,6 +42,7 @@ export function formatTodoDueDateLabel(
   value: string | null,
   hasTime?: boolean,
   now = new Date(),
+  compact = false,
 ): string {
   if (!value) return "";
   const date = getTodoDueDateDisplayDate(value, hasTime);
@@ -52,20 +53,21 @@ export function formatTodoDueDateLabel(
       : daysAway === 1
         ? "tomorrow"
         : daysAway >= 2 && daysAway < 7
-          ? format(date, "EEEE")
+          ? format(date, compact ? "EEE" : "EEEE")
           : format(date, date.getFullYear() === now.getFullYear() ? "MMM d" : "MMM d, yyyy");
-  return `Due ${label}${hasTimeValue(value, hasTime) ? `, ${format(date, "HH:mm")}` : ""}`;
+  const display = compact ? label.charAt(0).toUpperCase() + label.slice(1) : `Due ${label}`;
+  return `${display}${hasTimeValue(value, hasTime) ? `, ${format(date, "HH:mm")}` : ""}`;
 }
 
 export function getTodoDueDateUrgency(
   value: string | null,
   hasTime?: boolean,
   now = new Date(),
-): "overdue" | "soon" | "later" {
+): "overdue" | "today" | "later" {
   if (!value) return "later";
   if (isTodoDueDateOverdue(value, hasTimeValue(value, hasTime), now)) return "overdue";
   const daysAway = differenceInCalendarDays(getTodoDueDateDisplayDate(value, hasTime), now);
-  return daysAway >= 0 && daysAway <= 1 ? "soon" : "later";
+  return daysAway === 0 ? "today" : "later";
 }
 
 export function toTodoDueDate(dateValue: string, timeValue: string): string {

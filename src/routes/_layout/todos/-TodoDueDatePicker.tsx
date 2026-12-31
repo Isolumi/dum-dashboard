@@ -186,6 +186,8 @@ export function TodoDueDatePicker({
         type="button"
         variant="ghost"
         aria-label={label}
+        title={typeof displayContent === "string" ? displayContent : label}
+        aria-description={typeof displayContent === "string" ? displayContent : undefined}
         disabled={disabled}
         className={cn(
           "group/date w-full min-w-0 overflow-hidden text-inherit hover:text-inherit",
@@ -202,7 +204,7 @@ export function TodoDueDatePicker({
   const triggerContents =
     showValue && displayContent ? (
       <span
-        className={cn("min-w-0", now ? "whitespace-normal" : "truncate", "text-xs/4 tabular-nums")}
+        className={cn("min-w-0", now ? "whitespace-nowrap" : "truncate", "text-xs/4 tabular-nums")}
       >
         {displayContent}
       </span>

@@ -1,3 +1,4 @@
+import { TODO_SECTION_ORDER, dueDateSortValue } from "./-todoUtils";
 import type { TodoGroups, TodoSection } from "./-todoUtils";
 
 export type { TodoGroups } from "./-todoUtils";
@@ -28,60 +29,43 @@ export function getTodoSectionTargetId(section: TodoSection, trailing = false): 
   return `${section === "today" || section === "tomorrow" ? "section" : "priority"}-${section}${trailing ? "-end" : ""}`;
 }
 
-export function moveTodoPreview(
-  groups: TodoGroups,
-  activeId: string,
-  overId: string,
-  placeAfter: boolean,
-): TodoGroups {
-  const sourceSection = findTodoSection(groups, activeId);
-  const targetSection = getTargetSection(groups, overId);
-  if (!sourceSection || !targetSection || activeId === overId) return groups;
+export interface DropPosition {
+  section: TodoSection;
+  index: number;
+}
 
-  const sourceTodos = groups[sourceSection];
-  const sourceIndex = sourceTodos.findIndex((todo) => todo.id === activeId);
-  if (sourceIndex < 0) return groups;
-
-  const targetTodos = groups[targetSection];
-  const isTrailingTarget = overId === getTodoSectionTargetId(targetSection, true);
-  const isSectionTarget = overId === getTodoSectionTargetId(targetSection);
-
-  const activeTodo = sourceTodos[sourceIndex];
-  if (!activeTodo) return groups;
-
-  const nextSourceTodos = sourceTodos.filter((todo) => todo.id !== activeId);
-  const nextTargetTodos =
-    sourceSection === targetSection
-      ? nextSourceTodos
-      : targetTodos.filter((todo) => todo.id !== activeId);
-  const overIndex = nextTargetTodos.findIndex((todo) => todo.id === overId);
-  const targetIndex =
-    isTrailingTarget || isSectionTarget
-      ? nextTargetTodos.length
-      : Math.max(0, overIndex + (placeAfter ? 1 : 0));
-  const nextTargetWithActive = [...nextTargetTodos];
-  nextTargetWithActive.splice(
-    targetIndex,
-    0,
-    targetSection === "today" || targetSection === "tomorrow"
-      ? activeTodo
-      : { ...activeTodo, priority: targetSection, today_date: null, today_sort_order: null },
-  );
-
-  if (
-    sourceSection === targetSection &&
-    sourceTodos.every((todo, index) => todo.id === nextTargetWithActive[index]?.id)
-  ) {
-    return groups;
+// Index the fixed layout once per drag. Pointer moves then need just a lookup
+// and a midpoint comparison, even on boards with lots of dated tasks.
+export function createDropResolver(groups: TodoGroups, id: string) {
+  const source = findTodoSection(groups, id);
+  if (!source) return () => null;
+  const from = groups[source].findIndex((todo) => todo.id === id);
+  const due = dueDateSortValue(groups[source][from]) ?? Infinity;
+  const targets = new Map<
+    string,
+    { section: TodoSection; index: number; min: number; max: number }
+  >();
+  for (const section of TODO_SECTION_ORDER) {
+    const rows = groups[section].filter((todo) => todo.id !== id);
+    let min = 0,
+      max = 0;
+    for (const row of rows) {
+      const deadline = dueDateSortValue(row) ?? Infinity;
+      if (deadline < due) min++;
+      if (deadline <= due) max++;
+    }
+    rows.forEach((row, index) => targets.set(row.id, { section, index, min, max }));
+    const end = { section, index: rows.length, min, max };
+    targets.set(getTodoSectionTargetId(section), end);
+    targets.set(getTodoSectionTargetId(section, true), end);
   }
-
-  if (sourceSection === targetSection) {
-    return { ...groups, [sourceSection]: nextTargetWithActive };
-  }
-
-  return {
-    ...groups,
-    [sourceSection]: nextSourceTodos,
-    [targetSection]: nextTargetWithActive,
+  return (overId: string, after: boolean | null): DropPosition | null => {
+    const target = targets.get(overId);
+    if (!target) return null;
+    const { section, min, max } = target;
+    // Keyboard sorting advances one slot in the direction of travel.
+    const placeAfter = after ?? (source === section && from <= target.index);
+    const index = Math.max(min, Math.min(max, target.index + Number(placeAfter)));
+    return source === section && from === index ? null : { section, index };
   };
 }

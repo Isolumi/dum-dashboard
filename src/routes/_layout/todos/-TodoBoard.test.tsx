@@ -364,6 +364,11 @@ describe("TodoBoard", () => {
     });
 
     expect(screen.getByTestId("todo-drag-overlay").textContent).toContain(highTodo.name);
+    const rows = screen.getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(rows[0].closest(".todo-group")?.textContent).toContain("High");
+    expect(rows[1].closest(".todo-slot")?.getAttribute("data-drop")).toBe("before");
+    expect(move).not.toHaveBeenCalled();
     expect(controller.setDragging).toHaveBeenCalledWith(true);
 
     act(() => {

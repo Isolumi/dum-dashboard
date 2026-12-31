@@ -165,6 +165,29 @@ describe("useTodoController", () => {
     });
   });
 
+  it("keeps a drop in the middle of Tomorrow steady through both writes", async () => {
+    const one = makeTodo({ id: "one", today_date: "2026-07-02", today_sort_order: 0 });
+    const two = makeTodo({ id: "two", today_date: "2026-07-02", today_sort_order: 1 });
+    const plan = deferred<Todo>();
+    const reorder = deferred<void>();
+    vi.mocked(planTodo).mockReturnValueOnce(plan.promise);
+    vi.mocked(reorderTodos).mockReturnValueOnce(reorder.promise);
+    const { result } = renderHook(() => useTodoController([highTodo, one, two]));
+    const ids = () => result.current.grouped.tomorrow.map((todo) => todo.id);
+    const expected = ["one", highTodo.id, "two"];
+    await act(async () => {
+      void result.current.move(highTodo.id, "tomorrow", 1);
+    });
+    expect(ids()).toEqual(expected);
+    await act(async () =>
+      plan.resolve({ ...highTodo, today_date: "2026-07-02", today_sort_order: 2 }),
+    );
+    expect(reorderTodos).toHaveBeenCalledOnce();
+    expect(ids()).toEqual(expected);
+    await act(async () => reorder.resolve());
+    expect(ids()).toEqual(expected);
+  });
+
   it("moves a planned item between days without changing its deadline or priority", async () => {
     const original = makeTodo({
       today_date: "2026-07-01",
@@ -1336,6 +1359,22 @@ describe("useTodoController", () => {
       await mutation;
     });
     expect(result.current.todos).toEqual([savedTodo]);
+  });
+
+  it("keeps drag targets fixed when a refresh was already in flight", async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers();
+    const refresh = deferred<Todo[]>();
+    vi.mocked(getTodos).mockReturnValueOnce(refresh.promise).mockResolvedValueOnce([]);
+    const { result } = renderHook(() => useTodoController([highTodo]));
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    expect(getTodos).toHaveBeenCalledOnce();
+    act(() => result.current.setDragging(true));
+    await act(async () => refresh.resolve([]));
+    expect(result.current.todos).toEqual([highTodo]);
+    act(() => result.current.setDragging(false));
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    expect(result.current.todos).toEqual([]);
   });
 
   it("pauses polling while a todo is being dragged", async () => {

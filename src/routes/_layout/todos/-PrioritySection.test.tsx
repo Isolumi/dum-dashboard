@@ -74,7 +74,7 @@ describe("PrioritySection", () => {
       />,
     );
 
-    expect(container.firstElementChild?.className).toContain("gap-0.5");
+    expect(container.firstElementChild?.className).toContain("gap-0");
     expect(screen.getByText("High priority").parentElement?.className).toContain("pl-5");
     const row = screen.getByRole("listitem");
     const dragHandle = screen.getByRole("button", { name: /drag to move "deploy app"/i });
@@ -137,7 +137,7 @@ describe("PrioritySection", () => {
       };
       const { rerender } = render(<PrioritySection {...props} todos={[]} />);
       expect(screen.getByText(label)).toBeTruthy();
-      expect(screen.getByText("(0)")).toBeTruthy();
+      expect(screen.getByText("0")).toBeTruthy();
       expect(screen.queryByRole("button", { name: label })).toBeNull();
       expect(screen.queryByRole("list")).toBeNull();
       expect(screen.queryByText("No items")).toBeNull();
@@ -146,7 +146,7 @@ describe("PrioritySection", () => {
       fireEvent.click(screen.getByRole("button", { name: "Cancel adding to " + label }));
       expect(screen.queryByRole("list")).toBeNull();
       rerender(<PrioritySection {...props} todos={[highTodo]} />);
-      expect(screen.getByText("(1)")).toBeTruthy();
+      expect(screen.getByText("1")).toBeTruthy();
       expect(screen.getByText(highTodo.name)).toBeTruthy();
       rerender(<PrioritySection {...props} todos={[]} />);
       expect(screen.queryByText("No items")).toBeNull();
