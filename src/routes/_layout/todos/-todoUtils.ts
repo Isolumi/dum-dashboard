@@ -123,6 +123,14 @@ export function groupAndSortTodos(todos: Todo[], now = new Date()): TodoGroups {
         if (bDueDate === null) return -1;
         return aDueDate - bDueDate;
       }
+      // Equal deadlines use the saved day order first. Automatic tasks
+      // belong to priority lists and cannot participate in that order.
+      if (
+        (key === "today" || key === "tomorrow") &&
+        Boolean(a.today_date) !== Boolean(b.today_date)
+      ) {
+        return a.today_date ? -1 : 1;
+      }
       const aOrder =
         key === "today" || key === "tomorrow" ? (a.today_sort_order ?? a.sort_order) : a.sort_order;
       const bOrder =

@@ -95,6 +95,12 @@ describe("Toronto planning days", () => {
     expect(after.today).toEqual([due, planned, carry]);
     expect(planned.due_date).toBe("2029-01-01");
   });
+  it("keeps equal-deadline manual rows reorderable ahead of automatic rows", () => {
+    const due_date = "2026-09-18";
+    const automatic = makeTodo({ due_date, sort_order: 0 });
+    const planned = makeTodo({ due_date, today_date: due_date, today_sort_order: 5 });
+    expect(groupAndSortTodos([automatic, planned], now).tomorrow).toEqual([planned, automatic]);
+  });
   it("gives a manual plan precedence over a conflicting deadline", () => {
     const later = makeTodo({ today_date: "2026-09-18", due_date: "2026-09-14" });
     const sooner = makeTodo({ today_date: "2026-09-17", due_date: "2026-09-18" });
