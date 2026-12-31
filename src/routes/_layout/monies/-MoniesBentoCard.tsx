@@ -67,7 +67,10 @@ export function MoniesBentoCard({ tool: _tool, data: _data }: { tool: ToolEntry;
   usePollingRefresh(load, REFRESH_INTERVAL_MS, { skipWhilePending: true });
 
   return (
-    <section aria-label="Monies" className="rounded-lg border border-border bg-card">
+    <section
+      aria-label="Monies"
+      className="overview-monies rounded-lg border border-border bg-card"
+    >
       <Link
         to="/monies"
         aria-label="Open Monies tool"

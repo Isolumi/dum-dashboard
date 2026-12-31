@@ -393,18 +393,194 @@
   }
 }
 
-@container (width < 45rem) {
-  .overview-grid [aria-label="lumilumi"] {
-    order: -1;
-  }
-  .overview-grid [aria-label="Calendar"] {
+.overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+}
+.overview-schedule,
+.overview-lists {
+  display: contents;
+}
+@container overview (width < 45rem) {
+  .overview-calendar {
     order: -4;
   }
-  .overview-grid [aria-label="Todos"] {
+  .overview-todos {
     order: -3;
   }
-  .overview-grid [aria-label="Monies"] {
+  .overview-monies {
     order: -2;
+  }
+  .overview-grid .machine-card {
+    order: -1;
+  }
+}
+
+@container overview (width >= 45rem) {
+  .overview-grid {
+    --primary-row: clamp(26rem, 60svh - 3.75rem, 31rem);
+    --secondary-row: clamp(16rem, 36svh - 3rem, 18rem);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "todos schedule"
+      "lists spending"
+      "machines camera";
+    grid-template-rows: var(--primary-row) var(--secondary-row) auto;
+  }
+  .overview-todos {
+    grid-area: todos;
+  }
+  .overview-schedule {
+    grid-area: schedule;
+  }
+  .overview-lists {
+    grid-area: lists;
+  }
+  .overview-grid .machine-card {
+    grid-area: machines;
+  }
+  .overview-grid .spending-scope {
+    grid-area: spending;
+  }
+  .overview-cameras {
+    grid-area: camera;
+  }
+  .overview-grid > *,
+  .overview-schedule > *,
+  .overview-lists > * {
+    min-width: 0;
+    min-height: 0;
+  }
+  .overview-schedule,
+  .overview-lists {
+    display: grid;
+    gap: inherit;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .overview-schedule {
+    grid-template-rows: 1fr clamp(7.25rem, 15svh, 9rem);
+  }
+  .overview-schedule:has(details[open]) {
+    grid-template-rows: 1fr 44%;
+  }
+  .overview-lists {
+    grid-template-rows: 1fr 5.875rem;
+  }
+  .overview-todos,
+  .overview-calendar,
+  .agenda-body,
+  .overview-buy-list,
+  .overview-buy-list > div,
+  .overview-jobs {
+    display: flex;
+    flex-direction: column;
+  }
+  .overview-todos > div,
+  .agenda-body,
+  .overview-buy-list > div {
+    flex: 1;
+    min-height: 0;
+  }
+  .overview-todos > div > section {
+    height: 100%;
+  }
+  .overview-calendar > div:has(.agenda-body) {
+    display: contents;
+  }
+  .agenda-day,
+  .week-strip,
+  .agenda-buttons {
+    flex-shrink: 0;
+  }
+  .overview-schedule:has(details[open]) .week-strip {
+    margin-bottom: 0.25rem;
+  }
+  .overview-monies,
+  .overview-jobs,
+  .overview-buy-list,
+  .overview-grid .machine-card {
+    overflow-y: auto;
+  }
+  .overview-monies > a > div {
+    display: grid;
+    gap: clamp(0rem, 15svh - 7rem, 1.5rem);
+  }
+  .overview-monies li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.5rem;
+  }
+  .overview-monies li > :last-child {
+    grid-column: 1 / -1;
+  }
+  .overview-buy-list,
+  .overview-jobs {
+    padding-block: 0.625rem;
+  }
+  .overview-buy-list > a {
+    min-height: 1.25rem;
+    margin-bottom: 0.125rem;
+  }
+  .overview-buy-list ul > li > button:first-child {
+    padding-block: 0.25rem;
+  }
+  .overview-buy-list > div > ul {
+    flex: 1;
+    margin-bottom: 0.375rem;
+  }
+  .overview-buy-list > div > form {
+    margin-top: auto;
+  }
+  .overview-jobs > ul,
+  .overview-jobs > [role="status"] {
+    overflow-y: auto;
+    margin-top: 0.25rem;
+  }
+  .overview-jobs li {
+    flex-shrink: 0;
+  }
+  .overview-jobs li > :first-child {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  .overview-jobs li span:first-child {
+    max-width: 42%;
+  }
+  .overview-jobs li span:last-child {
+    -webkit-line-clamp: 1;
+  }
+  .overview-grid .spending-scope .bento {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow-y: auto;
+  }
+  .overview-grid .bento .spark {
+    flex: 1 0 auto;
+    margin-block: 0.5rem;
+  }
+  .overview-grid .bento .recentrow {
+    padding-block: 0.16rem;
+  }
+  .overview-cameras .aspect-video {
+    aspect-ratio: auto;
+    height: 100%;
+    background: var(--background);
+    border: 0;
+  }
+}
+@container overview (width >= 67rem) {
+  .overview-grid {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr) minmax(0, 0.97fr);
+    grid-template-areas:
+      "todos schedule machines"
+      "lists spending camera";
+    grid-template-rows: var(--primary-row) var(--secondary-row);
+  }
+  .overview-grid .machine-row {
+    height: clamp(2rem, 7svh - 1.5rem, 2.625rem);
   }
 }
 @media (width < 40rem) {
