@@ -19,7 +19,6 @@ import {
   getTorontoDateKey,
   getTodosInSavedOrder,
   groupAndSortTodos,
-  isTodoDueSoon,
   type TodoGroups,
   type TodoSection,
 } from "./-todoUtils";
@@ -45,7 +44,10 @@ const SAVE_ERROR = "Save failed — check your connection and try again.";
 const REORDER_ERROR = "Reorder failed — check your connection and try again.";
 const LOAD_ERROR = "Could not load todos. Refresh to try again.";
 
+export type TodoPlan = "today" | "tomorrow" | null;
+
 export type TodoUpdateFields = {
+  plan?: TodoPlan;
   id: string;
   name?: string;
   priority?: TodoPriority;
@@ -372,8 +374,64 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
     [beginMutation, clearPending, endMutation, markPending, replaceTodos],
   );
 
+  // A single conditional write keeps a combined plan/deadline edit atomic.
+  // Omit the deadline entirely when the user only changed the planned day.
+  const setPlan = useCallback(
+    (id: string, plan: TodoPlan, deadline?: Pick<Todo, "due_date" | "due_date_has_time">) =>
+      runOrderingMutation(async () => {
+        if (blockedIdsRef.current.has(id) || updateQueuesRef.current.has(id)) return;
+        const previous = todosRef.current.find((row) => row.id === id);
+        if (!previous || previous.status === "complete") return;
+        const order = plan
+          ? Math.max(-1, ...todosRef.current.map((row) => row.today_sort_order ?? -1)) + 1
+          : 0;
+        const replace = (row: Todo) =>
+          replaceTodos((rows) => rows.map((todo) => (todo.id === id ? row : todo)));
+        markPending(id);
+        beginMutation();
+        replace({
+          ...previous,
+          ...deadline,
+          today_date: plan ? getPlanningDays()[plan] : null,
+          today_sort_order: plan ? order : null,
+        });
+        try {
+          const saved = await planTodo({
+            data: {
+              id,
+              plan,
+              order,
+              expected_date: previous.today_date,
+              expected_priority: previous.priority,
+              ...(deadline && { deadline }),
+            },
+          });
+          replace(saved);
+        } catch {
+          replace(previous);
+          setMutationError(SAVE_ERROR);
+        } finally {
+          clearPending(id);
+          endMutation();
+        }
+      }),
+    [beginMutation, clearPending, endMutation, markPending, replaceTodos, runOrderingMutation],
+  );
+
   const update = useCallback(
-    async (fields: TodoUpdateFields): Promise<void> => {
+    async ({ plan, ...fields }: TodoUpdateFields): Promise<void> => {
+      if (plan !== undefined) {
+        return setPlan(
+          fields.id,
+          plan,
+          fields.due_date === undefined
+            ? undefined
+            : {
+                due_date: fields.due_date,
+                due_date_has_time: fields.due_date_has_time ?? false,
+              },
+        );
+      }
       if (blockedIdsRef.current.has(fields.id)) return;
       const previous = todosRef.current.find((todo) => todo.id === fields.id);
       if (!updateQueuesRef.current.has(fields.id) && previous) {
@@ -438,7 +496,7 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
         }
       }
     },
-    [beginMutation, endMutation, replaceTodos],
+    [beginMutation, endMutation, replaceTodos, setPlan],
   );
 
   const remove = useCallback(
@@ -556,7 +614,8 @@ export function useTodoController(initialTodos?: Todo[]): TodoController {
         const previousTodos = todosRef.current;
         const movedTodo = previousTodos.find((todo) => todo.id === id);
         if (!movedTodo || movedTodo.status === "complete") return;
-        if (!movedTodo.today_date && isTodoDueSoon(movedTodo, displayedAt)) return;
+        // An automatic day is still stored in the backlog. Avoid a same-section RPC.
+        if (!movedTodo.today_date && targetSection === movedTodo.priority) return;
 
         const groupedTodos = groupAndSortTodos(previousTodos, displayedAt);
         const sourceSection = movedTodo.today_date ? "today" : movedTodo.priority;

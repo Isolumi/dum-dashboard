@@ -1,5 +1,5 @@
 import { Circle, CircleCheck, GripVertical, Trash2 } from "lucide-react";
-import { parseISO } from "date-fns";
+import { getPlanningDays } from "#/routes/todos/-todoDates";
 import { memo, useEffect, useRef, useState } from "react";
 import type { DraggableAttributes, DraggableSyntheticListeners } from "@dnd-kit/core";
 
@@ -9,23 +9,13 @@ import type { Todo, TodoStatus } from "#/lib/database.types";
 import { cn } from "#/lib/utils";
 
 import { TodoDueDatePicker } from "./-TodoDueDatePicker";
-import {
-  formatTodoPastDateLabel,
-  formatTodoDueDateLabel,
-  getTodoDueDateUrgency,
-} from "./-todoDueDate";
-import { getTorontoDateKey, isTodoTodayOverdue } from "./-todoUtils";
+import { describeTodoDeadline, type TodoSection } from "./-todoUtils";
+import type { TodoUpdateFields } from "./-useTodoController";
 
 export interface TodoRowProps {
   todo: Todo;
-  onUpdate: (fields: {
-    id: string;
-    name?: string;
-    priority?: "high" | "low";
-    status?: "not_started" | "started" | "complete";
-    due_date?: string | null;
-    due_date_has_time?: boolean;
-  }) => void;
+  section?: TodoSection;
+  onUpdate: (fields: TodoUpdateFields) => void;
   onDelete: (id: string) => void;
   dragListeners?: DraggableSyntheticListeners;
   dragAttributes?: DraggableAttributes;
@@ -55,6 +45,7 @@ const STATUS_NEXT_LABEL: Record<TodoStatus, string> = {
 
 function TodoRowComponent({
   todo,
+  section,
   onUpdate,
   onDelete,
   dragListeners,
@@ -86,21 +77,20 @@ function TodoRowComponent({
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [hasDate]);
-  const dateUrgency = getTodoDueDateUrgency(todo.due_date, todo.due_date_has_time, now);
+  const plan = !todo.today_date
+    ? null
+    : todo.today_date === getPlanningDays(now).tomorrow
+      ? "tomorrow"
+      : "today";
+  const { label: dateLabel, urgency: dateUrgency } = describeTodoDeadline(
+    todo,
+    section,
+    now,
+    compact,
+  );
   const urgency = todo.status === "complete" ? "later" : dateUrgency;
-  const isTodayOverdue = !todo.due_date && isTodoTodayOverdue(todo, now);
-  const dateLabel = todo.due_date
-    ? dateUrgency === "overdue"
-      ? formatTodoPastDateLabel(todo.due_date, todo.due_date_has_time, now)
-      : formatTodoDueDateLabel(todo.due_date, todo.due_date_has_time, now, compact).replace(
-          /, (\d{2}:\d{2})$/,
-          " · $1",
-        )
-    : todo.today_date && isTodayOverdue
-      ? formatTodoPastDateLabel(todo.today_date, false, parseISO(getTorontoDateKey(now)))
-      : undefined;
   const dueDateColour =
-    urgency === "overdue" || isTodayOverdue
+    urgency === "overdue"
       ? "text-todo-overdue"
       : urgency === "today"
         ? "text-health-warning"
@@ -236,8 +226,15 @@ function TodoRowComponent({
           <TodoDueDatePicker
             displayLabel={dateLabel}
             value={todo.due_date}
-            onChange={(due_date, due_date_has_time) =>
-              onUpdate({ id: todo.id, due_date, due_date_has_time })
+            plan={todo.status === "complete" ? undefined : plan}
+            onChange={(due_date, due_date_has_time, nextPlan) =>
+              onUpdate({
+                id: todo.id,
+                ...(nextPlan !== undefined && { plan: nextPlan }),
+                ...(due_date !== todo.due_date || due_date_has_time !== todo.due_date_has_time
+                  ? { due_date, due_date_has_time }
+                  : {}),
+              })
             }
             label={`Edit due date for "${todo.name}"`}
             compact={compact}

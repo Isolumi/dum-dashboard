@@ -170,7 +170,7 @@ describe("TodoBoard", () => {
     },
   );
   it.each(["compact", "full"] as const)(
-    "keeps automatic Today items fixed without disabling manual Today dragging in %s",
+    "allows dragging both automatic and planned Today items in %s",
     (variant) => {
       const automatic = {
         ...makeTodo("automatic", "low", 0),
@@ -186,13 +186,13 @@ describe("TodoBoard", () => {
       expect(
         (screen.getByRole("button", { name: 'Drag to move "automatic"' }) as HTMLButtonElement)
           .disabled,
-      ).toBe(true);
+      ).toBe(false);
       expect(
         (screen.getByRole("button", { name: 'Drag to move "manual"' }) as HTMLButtonElement)
           .disabled,
       ).toBe(false);
       act(() => dndTestState.onDragStartHandlers.at(-1)?.({ active: { id: "automatic" } }));
-      expect(controller.setDragging).not.toHaveBeenCalled();
+      expect(controller.setDragging).toHaveBeenCalledWith(true);
     },
   );
   it("uses deliberate mouse and touch activation thresholds", () => {

@@ -55,7 +55,7 @@ export function formatTodoDueDateLabel(
         : daysAway >= 2 && daysAway < 7
           ? format(date, compact ? "EEE" : "EEEE")
           : format(date, date.getFullYear() === now.getFullYear() ? "MMM d" : "MMM d, yyyy");
-  const display = compact ? label.charAt(0).toUpperCase() + label.slice(1) : `Due ${label}`;
+  const display = `Due ${label}`;
   return `${display}${hasTimeValue(value, hasTime) ? `, ${format(date, "HH:mm")}` : ""}`;
 }
 
