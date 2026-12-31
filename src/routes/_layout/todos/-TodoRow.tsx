@@ -102,7 +102,7 @@ function TodoRowComponent({
   const dueDateColour =
     urgency === "overdue" || isTodayOverdue
       ? "text-todo-overdue"
-      : urgency === "soon"
+      : urgency === "today"
         ? "text-health-warning"
         : "text-muted-foreground";
 

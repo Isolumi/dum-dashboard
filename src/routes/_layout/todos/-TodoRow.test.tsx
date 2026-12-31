@@ -226,15 +226,12 @@ describe("TodoRow", () => {
       expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
     },
   );
-  it.each([false, true])(
-    "uses warning colour only for approaching incomplete dates (compact=%s)",
-    (compact) => {
-      renderTodoRow({ compact, todo: { ...highTodo, due_date: "2026-08-10" } });
-      expect(screen.getByText(compact ? "Tomorrow" : "Due tomorrow")).toBeTruthy();
-      const control = screen.getByRole("button", { name: /edit due date/i });
-      expect(control.parentElement?.className).toContain("text-health-warning");
-    },
-  );
+  it.each([false, true])("keeps tomorrow deadlines neutral (compact=%s)", (compact) => {
+    renderTodoRow({ compact, todo: { ...highTodo, due_date: "2026-08-10" } });
+    expect(screen.getByText(compact ? "Tomorrow" : "Due tomorrow")).toBeTruthy();
+    const control = screen.getByRole("button", { name: /edit due date/i });
+    expect(control.parentElement?.className).toContain("text-muted-foreground");
+  });
 
   it.each(["2026-08-08", "2026-08-10"])("does not warn for completed items due %s", (due_date) => {
     renderTodoRow({ todo: { ...highTodo, due_date, status: "complete" } });
@@ -243,14 +240,17 @@ describe("TodoRow", () => {
     expect(wrapper?.className).not.toMatch(/text-todo-overdue|text-health-warning/);
   });
 
-  it("updates the relative label at midnight without a refresh", () => {
+  it("switches from gray tomorrow to yellow today at midnight without a refresh", () => {
     vi.setSystemTime(new Date(2026, 7, 9, 23, 59, 30));
     renderTodoRow({ todo: { ...highTodo, due_date: "2026-08-10" } });
     expect(screen.getByText("Due tomorrow")).toBeTruthy();
+    const control = screen.getByRole("button", { name: /edit due date/i });
+    expect(control.parentElement?.className).toContain("text-muted-foreground");
     act(() => {
       vi.advanceTimersByTime(60_000);
     });
     expect(screen.getByText("Due today")).toBeTruthy();
+    expect(control.parentElement?.className).toContain("text-health-warning");
   });
 
   it("updates urgency after a timed deadline without a refresh", () => {

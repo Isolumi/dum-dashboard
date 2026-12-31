@@ -63,11 +63,11 @@ export function getTodoDueDateUrgency(
   value: string | null,
   hasTime?: boolean,
   now = new Date(),
-): "overdue" | "soon" | "later" {
+): "overdue" | "today" | "later" {
   if (!value) return "later";
   if (isTodoDueDateOverdue(value, hasTimeValue(value, hasTime), now)) return "overdue";
   const daysAway = differenceInCalendarDays(getTodoDueDateDisplayDate(value, hasTime), now);
-  return daysAway >= 0 && daysAway <= 1 ? "soon" : "later";
+  return daysAway === 0 ? "today" : "later";
 }
 
 export function toTodoDueDate(dateValue: string, timeValue: string): string {
