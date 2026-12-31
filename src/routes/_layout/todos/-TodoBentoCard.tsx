@@ -10,7 +10,7 @@ export function TodoBentoCard({ tool: _tool, data }: { tool: ToolEntry; data: un
   const controller = useTodoController(initialTodos);
 
   return (
-    <section aria-label="Todos" className="rounded-lg border border-border bg-card">
+    <section aria-label="Todos" className="overview-todos rounded-lg border border-border bg-card">
       <Link
         to="/todos"
         className="flex items-center gap-2 px-4 pt-4 pb-1 text-sm font-semibold hover:text-primary"

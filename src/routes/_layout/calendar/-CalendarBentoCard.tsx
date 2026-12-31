@@ -35,7 +35,10 @@ export function CalendarBentoCard({
     active.reduce((n, g) => n + g.events.length, 0) >
     shown.reduce((n, g) => n + g.events.length, 0);
   return (
-    <section aria-label="Calendar" className="rounded-lg border border-border bg-card p-4">
+    <section
+      aria-label="Calendar"
+      className="overview-calendar rounded-lg border border-border bg-card p-4"
+    >
       <div className="mb-2 flex items-center gap-2">
         <Link
           to="/calendar"
@@ -90,7 +93,7 @@ export function CalendarBentoCard({
         )}
 
         {status === "ready" && events.length > 0 && (
-          <div className={expanded ? "" : "agenda-preview"}>
+          <div className={expanded ? "agenda-body" : "agenda-body agenda-preview"}>
             <div className="week-strip mb-3 grid grid-cols-7 gap-1 text-center">
               {days.map((day) => {
                 const key = format(day, "yyyy-MM-dd");

@@ -112,14 +112,14 @@ describe("main dashboard composition", () => {
       icon: ShoppingBag,
     });
   });
-  it("places Buy list below Calendar in the primary column", async () => {
+  it("groups Buy list with Jobs and preserves the tool links", async () => {
     vi.spyOn(Route, "useLoaderData").mockReturnValue({});
     const OverviewPage = Route.options.component as ComponentType;
     await renderInsideLayout(<OverviewPage />);
     const calendar = screen.getByRole("region", { name: "Calendar" });
     const buyList = screen.getByRole("region", { name: "Buy list" });
-    expect(buyList.parentElement).toBe(calendar.parentElement);
-    expect(calendar.nextElementSibling).toBe(buyList);
+    expect(buyList.parentElement).not.toBe(calendar.parentElement);
+    expect(buyList.nextElementSibling).toBe(screen.getByRole("region", { name: "Jobs" }));
     expect(screen.getByRole("link", { name: "Calendar" }).getAttribute("href")).toBe("/calendar");
     expect(screen.getByRole("link", { name: "Buy list" }).getAttribute("href")).toBe("/buy-list");
   });
@@ -172,17 +172,7 @@ describe("main dashboard composition", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Overview" })).toBeTruthy();
   });
 
-  it("keeps the Todo card at its content height instead of stretching it to the side column", async () => {
-    vi.spyOn(Route, "useLoaderData").mockReturnValue({});
-    const OverviewPage = Route.options.component as ComponentType;
-
-    await renderInsideLayout(<OverviewPage />);
-
-    const todoCard = screen.getByRole("region", { name: "Todos" });
-    expect(todoCard.parentElement?.className).toContain("items-start");
-  });
-
-  it("keeps Calendar alongside Todos, Monies under Todos, and PC above spending", async () => {
+  it("aligns Todos, Calendar with Monies and the machines above lists, Spending and Camera", async () => {
     vi.spyOn(Route, "useLoaderData").mockReturnValue({});
     const OverviewPage = Route.options.component as ComponentType;
 
@@ -197,28 +187,20 @@ describe("main dashboard composition", () => {
     const homelabCard = screen.getByRole("link", { name: "Open Homelab overview" });
     if (!cameraCard) throw new Error("Camera card link is missing");
 
-    expect(todoCard.parentElement).not.toBe(calendarCard.parentElement);
-    expect(
-      todoCard.compareDocumentPosition(calendarCard) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(cameraCard.parentElement).not.toBe(todoCard.parentElement);
+    const machineCard = screen.getByRole("region", { name: "lumilumi" });
+    const grid = todoCard.parentElement;
+    expect(Array.from(grid!.children)).toEqual([
+      todoCard,
+      calendarCard.parentElement,
+      machineCard,
+      jobsCard.parentElement,
+      spendingCard.parentElement,
+      cameraCard,
+    ]);
+    expect(calendarCard.nextElementSibling).toBe(moniesCard.parentElement);
+    expect(homelabCard.closest("section")).toBe(machineCard);
     expect(spendingCard.getAttribute("href")).toBe("/spending");
-    expect(spendingCard.parentElement?.previousElementSibling).toBe(
-      screen.getByRole("region", { name: "lumilumi" }),
-    );
     await waitFor(() => expect(spendingCard.textContent).toContain("$12.75"));
-    expect(homelabCard.closest("section")).toBe(screen.getByRole("region", { name: "lumilumi" }));
-    expect(moniesCard.parentElement?.previousElementSibling).toBe(todoCard);
-    expect(moniesCard.parentElement?.nextElementSibling).toBe(jobsCard);
-    expect(
-      moniesCard.compareDocumentPosition(jobsCard) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      jobsCard.compareDocumentPosition(homelabCard) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      homelabCard.compareDocumentPosition(cameraCard) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
   });
 
   it("keeps Camera as the final side card when another tool is added", async () => {
