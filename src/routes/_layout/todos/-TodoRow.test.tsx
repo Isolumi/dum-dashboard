@@ -377,8 +377,8 @@ describe("TodoRow", () => {
 
     expect(onUpdate).toHaveBeenCalledWith({
       id: "todo-high",
-      due_date: new Date(2026, 11, 25, 9, 0).toISOString(),
-      due_date_has_time: true,
+      due_date: "2026-12-25",
+      due_date_has_time: false,
     });
   });
 

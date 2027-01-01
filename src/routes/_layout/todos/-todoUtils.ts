@@ -1,8 +1,10 @@
+import { TZDateMini } from "@date-fns/tz";
 import { format, parseISO } from "date-fns";
 import { getPlanningDays, getTorontoDateKey } from "#/routes/todos/-todoDates";
 export { getTorontoDateKey } from "#/routes/todos/-todoDates";
 import type { Todo, TodoPriority } from "#/lib/database.types";
 import {
+  DEFAULT_TODO_DUE_TIME,
   getTodoDueDateCalendarKey,
   formatTodoDueDateLabel,
   formatTodoPastDateLabel,
@@ -75,8 +77,11 @@ export function dueDateSortValue(todo: Todo): number | null {
   const hasTime = todo.due_date_has_time ?? !DATE_ONLY_PATTERN.test(todo.due_date);
   if (hasTime) return timestamp;
 
-  const utcDate = getTodoDueDateCalendarKey(todo.due_date);
-  return parseISO(utcDate).getTime();
+  // The stored date is a calendar key. Sorting it at UTC midnight would
+  // place the task before every timed deadline on the same Toronto day.
+  const [year, month, day] = getTodoDueDateCalendarKey(todo.due_date).split("-").map(Number);
+  const [hours, minutes] = DEFAULT_TODO_DUE_TIME.split(":").map(Number);
+  return new TZDateMini(year, month - 1, day, hours, minutes, "America/Toronto").getTime();
 }
 
 // Match the database's concurrency checks, not the date-sorted display order.
@@ -102,6 +107,8 @@ export function getTodosInSavedOrder(
 
 export function groupAndSortTodos(todos: Todo[], now = new Date()): TodoGroups {
   const groups: TodoGroups = { today: [], tomorrow: [], high: [], low: [] };
+  // Resolve Toronto time once per deadline, outside the sort comparator.
+  const deadlines = new Map<Todo, number | null>();
   const days = getPlanningDays(now);
   for (const todo of todos) {
     if (todo.status === "complete") continue;
@@ -113,11 +120,12 @@ export function groupAndSortTodos(todos: Todo[], now = new Date()): TodoGroups {
         : "today"
       : (automaticDay(todo, days) ?? todo.priority);
     groups[section].push(todo);
+    deadlines.set(todo, dueDateSortValue(todo));
   }
   for (const key of TODO_SECTION_ORDER) {
     groups[key].sort((a, b) => {
-      const aDueDate = dueDateSortValue(a);
-      const bDueDate = dueDateSortValue(b);
+      const aDueDate = deadlines.get(a) ?? null;
+      const bDueDate = deadlines.get(b) ?? null;
       if (aDueDate !== bDueDate) {
         if (aDueDate === null) return 1;
         if (bDueDate === null) return -1;

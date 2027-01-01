@@ -83,11 +83,9 @@ describe("formatEventTime", () => {
     expect(formatEventTime(event)).toBe("All day");
   });
 
-  it("returns a non-empty time string for timed events", () => {
-    const event = makeEvent("1", "X", { dateTime: "2026-04-14T09:00:00" });
-    const result = formatEventTime(event);
-    expect(result).not.toBe("All day");
-    expect(result.length).toBeGreaterThan(0);
+  it.each(["00:00", "09:00", "17:30", "23:59"])("uses a 24-hour clock for %s", (time) => {
+    const event = makeEvent("1", "X", { dateTime: "2026-04-14T" + time + ":00" });
+    expect(formatEventTime(event)).toBe(time);
   });
 });
 

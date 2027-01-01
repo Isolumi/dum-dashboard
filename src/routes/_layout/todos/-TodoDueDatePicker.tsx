@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { CalendarIcon } from "lucide-react";
+import { CalendarIcon, Clock3, X } from "lucide-react";
 import { createContext, useContext, useCallback, useEffect, useId, useMemo, useState } from "react";
 
 import { Button } from "#/components/ui/button";
@@ -15,6 +15,7 @@ import {
   formatTodoDueDate,
   formatTodoDueDateLabel,
   getTodoDueDateInputValues,
+  normalizeTodoTime,
   toTodoDueDate,
 } from "./-todoDueDate";
 
@@ -85,6 +86,9 @@ function DueDatePanel({
   timeInputId,
   timeValue,
 }: DueDatePanelProps) {
+  const [timeTouched, setTimeTouched] = useState(false);
+  const invalidTime = normalizeTodoTime(timeValue) === null;
+  const showError = timeTouched && invalidTime;
   return (
     <div className="flex flex-col gap-3 p-3">
       {plan !== undefined && (
@@ -139,15 +143,60 @@ function DueDatePanel({
           onChange={(event) => onDateChange(event.target.value)}
         />
 
-        <Input
-          id={timeInputId}
-          type="time"
-          value={timeValue}
-          disabled={disabled || !dateValue}
-          aria-label={`${label} time`}
-          onChange={(event) => onTimeChange(event.target.value)}
-        />
+        <div className="relative">
+          <Clock3
+            aria-hidden
+            className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            id={timeInputId}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            className="pl-8 pr-7 tabular-nums"
+            placeholder={dateValue ? DEFAULT_TODO_DUE_TIME : "HH:mm"}
+            value={timeValue}
+            disabled={disabled || !dateValue}
+            aria-label={`${label} time`}
+            aria-description="24-hour time. Leave blank for end of day."
+            aria-invalid={showError}
+            aria-describedby={showError ? timeInputId + "-error" : undefined}
+            onFocus={(event) => event.target.select()}
+            onChange={(event) => {
+              const raw = event.target.value;
+              onTimeChange(/^\d{4}$/.test(raw) ? (normalizeTodoTime(raw) ?? raw) : raw);
+            }}
+            onBlur={() => {
+              setTimeTouched(true);
+              const normalized = normalizeTodoTime(timeValue);
+              if (normalized !== null) onTimeChange(normalized);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                setTimeTouched(true);
+                onDone();
+              }
+            }}
+          />
+          {timeValue && (
+            <button
+              type="button"
+              aria-label="Clear time"
+              disabled={disabled}
+              className="absolute inset-y-0 right-0 grid w-7 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => onTimeChange("")}
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
       </div>
+      {showError && (
+        <p id={timeInputId + "-error"} role="alert" className="text-xs text-destructive">
+          Enter a time from 00:00 to 23:59, or clear it.
+        </p>
+      )}
 
       <div className="sticky bottom-0 z-10 -mb-3 flex items-center justify-between gap-1 border-t border-border/60 bg-popover py-2">
         <Button
@@ -163,7 +212,7 @@ function DueDatePanel({
           <Button type="button" variant="ghost" disabled={disabled} onClick={onCancel}>
             Cancel
           </Button>
-          <Button type="button" disabled={disabled} onClick={onDone}>
+          <Button type="button" disabled={disabled || invalidTime} onClick={onDone}>
             Done
           </Button>
         </div>
@@ -230,18 +279,18 @@ export function TodoDueDatePicker({
 
   function commitDraft() {
     const committed = getTodoDueDateInputValues(value, hasTime);
-    const changed = committed.dateValue !== dateValue || committed.timeValue !== timeValue;
+    const time = normalizeTodoTime(timeValue);
+    if (time === null) return;
+    const changed = committed.dateValue !== dateValue || committed.timeValue !== time;
     // Keep the exact timestamp (including seconds) on a plan-only edit.
     const nextValue = !changed
       ? value
       : !dateValue
         ? null
-        : timeValue
-          ? toTodoDueDate(dateValue, timeValue)
+        : time
+          ? toTodoDueDate(dateValue, time)
           : dateValue;
-    const timed = changed
-      ? Boolean(dateValue && timeValue)
-      : Boolean(hasTime ?? committed.timeValue);
+    const timed = changed ? Boolean(dateValue && time) : Boolean(hasTime ?? committed.timeValue);
     if (draftPlan !== plan) onChange(nextValue, timed, draftPlan);
     else if (changed) onChange(nextValue, timed);
     setOpen(false);
@@ -308,7 +357,6 @@ export function TodoDueDatePicker({
         }
 
         setDateValue(nextDateValue);
-        setTimeValue((current) => current || DEFAULT_TODO_DUE_TIME);
       }}
       onDateSelect={(date) => {
         if (!date) {
@@ -318,7 +366,6 @@ export function TodoDueDatePicker({
         }
 
         setDateValue(format(date, "yyyy-MM-dd"));
-        setTimeValue((current) => current || DEFAULT_TODO_DUE_TIME);
       }}
       onDone={commitDraft}
       onTimeChange={(nextTimeValue) => {
