@@ -187,7 +187,7 @@ describe("TodoDueDatePicker", () => {
     expect(dialogContentKeyDownHandler).toBeUndefined();
   });
 
-  it("keeps the empty trigger icon-only and exposes accessible native inputs", () => {
+  it("keeps the empty trigger icon-only and exposes the date and 24-hour inputs", () => {
     render(
       <TodoDueDatePicker
         value={null}
@@ -207,7 +207,51 @@ describe("TodoDueDatePicker", () => {
     const dateInput = screen.getByLabelText(/edit due date for "deploy app" date/i);
     const timeInput = screen.getByLabelText(/edit due date for "deploy app" time/i);
     expect((dateInput as HTMLInputElement).type).toBe("date");
-    expect((timeInput as HTMLInputElement).type).toBe("time");
+    expect((timeInput as HTMLInputElement).type).toBe("text");
+    expect((timeInput as HTMLInputElement).inputMode).toBe("numeric");
+  });
+
+  it.each([
+    ["", "2026-12-25", false],
+    ["23:59", new Date(2026, 11, 25, 23, 59).toISOString(), true],
+    ["2359", new Date(2026, 11, 25, 23, 59).toISOString(), true],
+    ["905", new Date(2026, 11, 25, 9, 5).toISOString(), true],
+    ["00:00", new Date(2026, 11, 25).toISOString(), true],
+  ] as const)("distinguishes a blank time from explicit input '%s'", (input, expected, timed) => {
+    const onChange = vi.fn();
+    render(<TodoDueDatePicker value={null} onChange={onChange} label="Deadline" />);
+    fireEvent.click(screen.getByRole("button", { name: "Deadline" }));
+    fireEvent.click(screen.getByRole("button", { name: /december 25/i }));
+    const time = screen.getByLabelText("Deadline time") as HTMLInputElement;
+    expect(time.placeholder).toBe("23:59");
+    expect(time.value).toBe("");
+    if (input) fireEvent.change(time, { target: { value: input } });
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onChange).toHaveBeenCalledWith(expected, timed);
+  });
+
+  it("prevents invalid times from rolling into another day and lets the user clear the time", () => {
+    const onChange = vi.fn();
+    render(
+      <TodoDueDatePicker
+        value={new Date(2026, 11, 25, 23, 59).toISOString()}
+        hasTime
+        onChange={onChange}
+        label="Deadline"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Deadline" }));
+    const time = screen.getByLabelText("Deadline time") as HTMLInputElement;
+    expect(time.value).toBe("23:59");
+    for (const value of ["24:00", "25:60", "11:60", "2:3", "930pm"]) {
+      fireEvent.change(time, { target: { value } });
+      fireEvent.keyDown(time, { key: "Enter" });
+      expect(screen.getByRole("alert")).toBeTruthy();
+      expect(onChange).not.toHaveBeenCalled();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Clear time" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onChange).toHaveBeenCalledWith("2026-12-25", false);
   });
 
   it("commits typed date and time once when Done is selected", () => {

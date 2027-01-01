@@ -81,11 +81,8 @@ export function groupEventsByDay(events: CalendarEvent[]): DayGroup[] {
   return groups;
 }
 
-/** Returns a localized time string (e.g. "9:00 AM") for timed events, or "All day". */
+/** Use the same local 24-hour clock as Todo deadlines. */
 export function formatEventTime(event: CalendarEvent): string {
   if (!event.start.dateTime) return "All day";
-  return new Date(event.start.dateTime).toLocaleTimeString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  return format(parseISO(event.start.dateTime), "HH:mm");
 }

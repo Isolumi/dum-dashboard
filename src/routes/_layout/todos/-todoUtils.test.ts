@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getPlanningDays } from "../../todos/-todoDates";
 import type { Todo } from "#/lib/database.types";
 import {
+  describeTodoDeadline,
+  dueDateSortValue,
   getTorontoDateKey,
   getTodosInSavedOrder,
   groupAndSortTodos,
@@ -268,21 +270,37 @@ describe("groupAndSortTodos", () => {
     expect(grouped.low.map((todo) => todo.id)).toEqual(["morning", "afternoon"]);
   });
 
-  it("sorts date-only metadata by its stored calendar date and timed todos by instant", () => {
+  it("sorts date-only deadlines after earlier timed deadlines that day", () => {
     const grouped = groupAndSortTodos([
       makeTodo({
-        id: "timed-later",
+        id: "afternoon",
         due_date: "2026-08-09T18:00:00.000Z",
         due_date_has_time: true,
       }),
       makeTodo({
-        id: "date-only-earlier",
+        id: "end-of-day",
         due_date: "2026-08-09T00:00:00.000Z",
         due_date_has_time: false,
       }),
     ]);
 
-    expect(grouped.low.map((todo) => todo.id)).toEqual(["date-only-earlier", "timed-later"]);
+    expect(grouped.low.map((todo) => todo.id)).toEqual(["afternoon", "end-of-day"]);
+  });
+
+  it.each([
+    ["2026-03-08", "2026-03-09T03:59:00Z"],
+    ["2026-11-01", "2026-11-02T04:59:00Z"],
+  ])("sorts %s at 23:59 Toronto across daylight saving", (day, instant) => {
+    const todo = makeTodo({ due_date: day, due_date_has_time: false });
+    expect(dueDateSortValue(todo)).toBe(Date.parse(instant));
+    const now = new Date(instant);
+    expect(describeTodoDeadline(todo, "today", now, true)).toEqual({
+      label: "Due",
+      urgency: "today",
+    });
+    expect(describeTodoDeadline(todo, "today", new Date(+now + 60000), true).urgency).toBe(
+      "overdue",
+    );
   });
 
   it("infers a legacy timestamp without precision metadata as timed", () => {

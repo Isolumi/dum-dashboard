@@ -98,21 +98,21 @@ export function CalendarBentoCard({
               {days.map((day) => {
                 const key = format(day, "yyyy-MM-dd");
                 const has = groups.some((g) => g.isoDate === key);
-                const chosen = filtered.length
-                  ? selected === key
-                  : format(today, "yyyy-MM-dd") === key;
+                const isToday = format(today, "yyyy-MM-dd") === key;
+                const chosen = filtered.length ? selected === key : isToday;
                 return (
                   <button
                     type="button"
                     key={key}
                     aria-label={format(day, "EEEE, MMMM d")}
+                    aria-current={isToday ? "date" : undefined}
                     aria-pressed={selected === key}
                     disabled={!has}
                     onClick={() => {
                       select(selected === key ? "" : key);
                       setAll(false);
                     }}
-                    className={`flex flex-col items-center gap-0.5 rounded-lg py-1.5 enabled:hover:bg-accent ${chosen ? "bg-primary/10 text-primary" : ""}`}
+                    className={`flex flex-col items-center gap-0.5 rounded-lg py-1.5 enabled:hover:bg-accent aria-[current=date]:inset-ring-2 aria-[current=date]:inset-ring-primary aria-[current=date]:text-primary ${chosen ? "bg-primary/10 text-primary" : ""}`}
                   >
                     <span className="text-[11px] text-muted-foreground">
                       {format(day, "EEEEE")}
