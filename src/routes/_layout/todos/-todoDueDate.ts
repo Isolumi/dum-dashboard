@@ -2,7 +2,16 @@ import { differenceInCalendarDays, format, parseISO, startOfDay } from "date-fns
 
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export const DEFAULT_TODO_DUE_TIME = "09:00";
+export const DEFAULT_TODO_DUE_TIME = "23:59";
+
+// An empty field is a date-only deadline. Keep it distinct from an explicit
+// 23:59, including when a user edits an existing task.
+export function normalizeTodoTime(input: string): string | null {
+  const value = input.trim();
+  if (!value) return "";
+  const parts = /^([01]?\d|2[0-3]):?([0-5]\d)$/.exec(value);
+  return parts ? parts[1].padStart(2, "0") + ":" + parts[2] : null;
+}
 
 function hasTimeValue(value: string, hasTime?: boolean): boolean {
   return hasTime ?? !DATE_ONLY_PATTERN.test(value);
